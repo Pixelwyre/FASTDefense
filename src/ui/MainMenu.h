@@ -24,8 +24,6 @@ public:
     void renderAbout() const;
 
 private:
-    static Rectangle scaleArtworkToVirtual(Rectangle artworkRect);
-    static Vector2 virtualToArtwork(Vector2 virtualPos);
     static Texture2D loadMenuTexture(const char* filename);
 
     Texture2D background_{};

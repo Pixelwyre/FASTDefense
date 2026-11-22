@@ -8,18 +8,15 @@
 namespace game::ui {
 namespace {
 
-constexpr float kArtworkWidth = 1024.0f;
-constexpr float kArtworkHeight = 576.0f;
+// Exact trimmed-alpha placement rects in native 1920x1080 space
+constexpr Rectangle kStartTextRect{771.0f, 462.0f, 448.0f, 156.0f};
+constexpr Rectangle kAboutTextRect{771.0f, 781.0f, 462.0f, 142.0f};
+constexpr Rectangle kQuitRect{1623.0f, 15.0f, 274.0f, 122.0f};
 
-// Exact trimmed-alpha placement rects in 1024x576 artwork space
-constexpr Rectangle kStartTextArtworkRect{411.0f, 246.0f, 239.0f, 84.0f};
-constexpr Rectangle kAboutTextArtworkRect{411.0f, 417.0f, 247.0f, 75.0f};
-constexpr Rectangle kQuitArtworkRect{866.0f, 8.0f, 146.0f, 65.0f};
-
-// Button hitboxes in 1024x576 artwork space
-constexpr Rectangle kStartHitbox{330.0f, 224.0f, 376.0f, 130.0f};
-constexpr Rectangle kAboutHitbox{330.0f, 392.0f, 376.0f, 132.0f};
-constexpr Rectangle kQuitHitbox = kQuitArtworkRect;
+// Button hitboxes in native 1920x1080 space
+constexpr Rectangle kStartHitbox{619.0f, 420.0f, 705.0f, 244.0f};
+constexpr Rectangle kAboutHitbox{619.0f, 735.0f, 705.0f, 248.0f};
+constexpr Rectangle kQuitHitbox = kQuitRect;
 
 constexpr float kQuitHoverScale = 1.08f;
 constexpr float kQuitScaleSpeed = 14.0f;
@@ -88,30 +85,10 @@ void MainMenu::unload() {
     SetMouseCursor(MOUSE_CURSOR_DEFAULT);
 }
 
-Vector2 MainMenu::virtualToArtwork(Vector2 virtualPos) {
-    return {
-        virtualPos.x * (kArtworkWidth / Viewport::kWidthF),
-        virtualPos.y * (kArtworkHeight / Viewport::kHeightF)
-    };
-}
-
-Rectangle MainMenu::scaleArtworkToVirtual(Rectangle artworkRect) {
-    const float scaleX = Viewport::kWidthF / kArtworkWidth;
-    const float scaleY = Viewport::kHeightF / kArtworkHeight;
-    return {
-        artworkRect.x * scaleX,
-        artworkRect.y * scaleY,
-        artworkRect.width * scaleX,
-        artworkRect.height * scaleY
-    };
-}
-
 MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
-    const Vector2 mouseArtwork = virtualToArtwork(virtualMouse);
-
-    startHovered_ = CheckCollisionPointRec(mouseArtwork, kStartHitbox);
-    aboutHovered_ = CheckCollisionPointRec(mouseArtwork, kAboutHitbox);
-    quitHovered_ = CheckCollisionPointRec(mouseArtwork, kQuitHitbox);
+    startHovered_ = CheckCollisionPointRec(virtualMouse, kStartHitbox);
+    aboutHovered_ = CheckCollisionPointRec(virtualMouse, kAboutHitbox);
+    quitHovered_ = CheckCollisionPointRec(virtualMouse, kQuitHitbox);
 
     const float targetScale = quitHovered_ ? kQuitHoverScale : 1.0f;
     const float lerpFactor = std::min(1.0f, deltaTime * kQuitScaleSpeed);
@@ -141,20 +118,12 @@ MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
 void MainMenu::render() const {
     drawTextureRect(background_, {0.0f, 0.0f, Viewport::kWidthF, Viewport::kHeightF});
 
-    drawTextureRect(
-        startHovered_ ? startHover_ : startNormal_,
-        scaleArtworkToVirtual(kStartTextArtworkRect)
-    );
-
-    drawTextureRect(
-        aboutHovered_ ? aboutHover_ : aboutNormal_,
-        scaleArtworkToVirtual(kAboutTextArtworkRect)
-    );
+    drawTextureRect(startHovered_ ? startHover_ : startNormal_, kStartTextRect);
+    drawTextureRect(aboutHovered_ ? aboutHover_ : aboutNormal_, kAboutTextRect);
 
     if (quitButton_.id != 0) {
-        const Rectangle baseDest = scaleArtworkToVirtual(kQuitArtworkRect);
-        const float scaledW = baseDest.width * quitScale_;
-        const float scaledH = baseDest.height * quitScale_;
+        const float scaledW = kQuitRect.width * quitScale_;
+        const float scaledH = kQuitRect.height * quitScale_;
         const Rectangle src{
             0.0f,
             0.0f,
@@ -162,8 +131,8 @@ void MainMenu::render() const {
             static_cast<float>(quitButton_.height)
         };
         const Rectangle dest{
-            baseDest.x + baseDest.width * 0.5f,
-            baseDest.y + baseDest.height * 0.5f,
+            kQuitRect.x + kQuitRect.width * 0.5f,
+            kQuitRect.y + kQuitRect.height * 0.5f,
             scaledW,
             scaledH
         };
