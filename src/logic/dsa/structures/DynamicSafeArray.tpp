@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdexcept>
+#include "DynamicSafeArray.h"
 
 template <typename T>
 DynamicSafeArray<T>::DynamicSafeArray(unsigned int initCap) {
