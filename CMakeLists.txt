@@ -33,6 +33,7 @@ add_executable(FASTDefense
     src/logic/dsa/structures/DynamicSafeArray.tpp
     src/logic/dsa/structures/DoublyLinkedList.h
     src/logic/dsa/structures/DoublyLinkedList.tpp
+    src/logic/dsa/structures/Queue.h
 )
 
 target_include_directories(FASTDefense PRIVATE
