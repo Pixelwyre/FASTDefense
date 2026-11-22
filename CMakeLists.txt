@@ -29,6 +29,8 @@ add_executable(FASTDefense
     src/ui/Viewport.h
     src/logic/GameState.h
     src/logic/GameState.cpp
+    src/logic/dsa/structures/DynamicSafeArray.h
+    src/logic/dsa/structures/DynamicSafeArray.tpp
 )
 
 target_include_directories(FASTDefense PRIVATE
