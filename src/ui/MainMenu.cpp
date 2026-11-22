@@ -7,14 +7,14 @@ namespace game::ui {
 namespace {
 
 constexpr float kArtworkWidth = 1024.0f;
-constexpr float kArtworkHeight = 575.0f;
+constexpr float kArtworkHeight = 576.0f;
 
-// Exact overlay placement rects matching extract_menu_assets.py
-constexpr Rectangle kStartOverlayArtworkRect{412.0f, 252.0f, 238.0f, 68.0f};
-constexpr Rectangle kAboutOverlayArtworkRect{412.0f, 420.0f, 244.0f, 66.0f};
-constexpr Rectangle kQuitArtworkRect{862.0f, 4.0f, 154.0f, 74.0f};
+// Exact trimmed-alpha placement rects in 1024x576 artwork space
+constexpr Rectangle kStartTextArtworkRect{411.0f, 246.0f, 239.0f, 84.0f};
+constexpr Rectangle kAboutTextArtworkRect{411.0f, 417.0f, 247.0f, 75.0f};
+constexpr Rectangle kQuitArtworkRect{866.0f, 8.0f, 146.0f, 65.0f};
 
-// Button hitboxes in 1024x575 artwork space
+// Button hitboxes in 1024x576 artwork space
 constexpr Rectangle kStartHitbox{330.0f, 224.0f, 376.0f, 130.0f};
 constexpr Rectangle kAboutHitbox{330.0f, 392.0f, 376.0f, 132.0f};
 constexpr Rectangle kQuitHitbox = kQuitArtworkRect;
@@ -44,8 +44,8 @@ MainMenu::~MainMenu() {
 }
 
 Texture2D MainMenu::loadMenuTexture(const char* filename) {
-    const std::string localPath = std::string("assets/menu/") + filename;
-    const std::string parentPath = std::string("../assets/menu/") + filename;
+    const std::string localPath = std::string("assets/ui/menu/") + filename;
+    const std::string parentPath = std::string("../assets/ui/menu/") + filename;
     const char* resolvedPath = FileExists(localPath.c_str()) ? localPath.c_str() : parentPath.c_str();
 
     Texture2D texture = LoadTexture(resolvedPath);
@@ -60,11 +60,13 @@ void MainMenu::load() {
         return;
     }
 
-    background_ = loadMenuTexture("background.png");
-    aboutBackground_ = loadMenuTexture("about_background.png");
-    startHover_ = loadMenuTexture("start_text_hover.png");
-    aboutHover_ = loadMenuTexture("about_text_hover.png");
-    quitButton_ = loadMenuTexture("quit_button.png");
+    background_ = loadMenuTexture("bg_main_menu.png");
+    aboutBackground_ = loadMenuTexture("bg_about.png");
+    startNormal_ = loadMenuTexture("btn_start_normal.png");
+    startHover_ = loadMenuTexture("btn_start_hover.png");
+    aboutNormal_ = loadMenuTexture("btn_about_normal.png");
+    aboutHover_ = loadMenuTexture("btn_about_hover.png");
+    quitButton_ = loadMenuTexture("btn_quit.png");
     loaded_ = true;
 }
 
@@ -75,7 +77,9 @@ void MainMenu::unload() {
 
     unloadIfValid(background_);
     unloadIfValid(aboutBackground_);
+    unloadIfValid(startNormal_);
     unloadIfValid(startHover_);
+    unloadIfValid(aboutNormal_);
     unloadIfValid(aboutHover_);
     unloadIfValid(quitButton_);
     loaded_ = false;
@@ -143,13 +147,15 @@ void MainMenu::render() const {
 
     drawTextureRect(background_, {0.0f, 0.0f, screenW, screenH});
 
-    if (startHovered_) {
-        drawTextureRect(startHover_, scaleRectToScreen(kStartOverlayArtworkRect));
-    }
+    drawTextureRect(
+        startHovered_ ? startHover_ : startNormal_,
+        scaleRectToScreen(kStartTextArtworkRect)
+    );
 
-    if (aboutHovered_) {
-        drawTextureRect(aboutHover_, scaleRectToScreen(kAboutOverlayArtworkRect));
-    }
+    drawTextureRect(
+        aboutHovered_ ? aboutHover_ : aboutNormal_,
+        scaleRectToScreen(kAboutTextArtworkRect)
+    );
 
     if (quitButton_.id != 0) {
         const Rectangle baseDest = scaleRectToScreen(kQuitArtworkRect);

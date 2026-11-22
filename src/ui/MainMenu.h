@@ -30,7 +30,9 @@ private:
 
     Texture2D background_{};
     Texture2D aboutBackground_{};
+    Texture2D startNormal_{};
     Texture2D startHover_{};
+    Texture2D aboutNormal_{};
     Texture2D aboutHover_{};
     Texture2D quitButton_{};
 
