@@ -19,13 +19,13 @@ public:
     void load();
     void unload();
 
-    MainMenuAction update(float deltaTime);
+    MainMenuAction update(float deltaTime, Vector2 virtualMouse);
     void render() const;
     void renderAbout() const;
 
 private:
-    static Rectangle scaleRectToScreen(Rectangle artworkRect);
-    static Vector2 screenToArtwork(Vector2 screenPos);
+    static Rectangle scaleArtworkToVirtual(Rectangle artworkRect);
+    static Vector2 virtualToArtwork(Vector2 virtualPos);
     static Texture2D loadMenuTexture(const char* filename);
 
     Texture2D background_{};

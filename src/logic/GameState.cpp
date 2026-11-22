@@ -1,5 +1,6 @@
 #include "logic/GameState.h"
 
+#include "ui/Viewport.h"
 #include "raylib.h"
 
 namespace game::logic {
@@ -14,12 +15,12 @@ void GameState::shutdown() {
     mainMenu_.unload();
 }
 
-void GameState::update(float deltaTime) {
+void GameState::update(float deltaTime, Vector2 virtualMouse) {
     elapsedTime_ += deltaTime;
 
     switch (currentScreen_) {
     case Screen::MainMenu: {
-        const game::ui::MainMenuAction action = mainMenu_.update(deltaTime);
+        const game::ui::MainMenuAction action = mainMenu_.update(deltaTime, virtualMouse);
         if (action == game::ui::MainMenuAction::Start) {
             currentScreen_ = Screen::Playing;
         } else if (action == game::ui::MainMenuAction::About) {
@@ -57,12 +58,12 @@ void GameState::render() const {
     case Screen::Playing: {
         ClearBackground({20, 26, 36, 255});
         const char* msg = "Game Started - Press ESC to return to Main Menu";
-        const int fontSize = 28;
+        const int fontSize = 42;
         const int textW = MeasureText(msg, fontSize);
         DrawText(
             msg,
-            (GetScreenWidth() - textW) / 2,
-            (GetScreenHeight() - fontSize) / 2,
+            (game::ui::Viewport::kWidth - textW) / 2,
+            (game::ui::Viewport::kHeight - fontSize) / 2,
             fontSize,
             RAYWHITE
         );

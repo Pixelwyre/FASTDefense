@@ -1,5 +1,7 @@
 #include "ui/MainMenu.h"
 
+#include "ui/Viewport.h"
+
 #include <algorithm>
 #include <string>
 
@@ -86,21 +88,16 @@ void MainMenu::unload() {
     SetMouseCursor(MOUSE_CURSOR_DEFAULT);
 }
 
-Vector2 MainMenu::screenToArtwork(Vector2 screenPos) {
-    const float screenW = static_cast<float>(GetScreenWidth());
-    const float screenH = static_cast<float>(GetScreenHeight());
-    if (screenW <= 0.0f || screenH <= 0.0f) {
-        return {0.0f, 0.0f};
-    }
+Vector2 MainMenu::virtualToArtwork(Vector2 virtualPos) {
     return {
-        screenPos.x * (kArtworkWidth / screenW),
-        screenPos.y * (kArtworkHeight / screenH)
+        virtualPos.x * (kArtworkWidth / Viewport::kWidthF),
+        virtualPos.y * (kArtworkHeight / Viewport::kHeightF)
     };
 }
 
-Rectangle MainMenu::scaleRectToScreen(Rectangle artworkRect) {
-    const float scaleX = static_cast<float>(GetScreenWidth()) / kArtworkWidth;
-    const float scaleY = static_cast<float>(GetScreenHeight()) / kArtworkHeight;
+Rectangle MainMenu::scaleArtworkToVirtual(Rectangle artworkRect) {
+    const float scaleX = Viewport::kWidthF / kArtworkWidth;
+    const float scaleY = Viewport::kHeightF / kArtworkHeight;
     return {
         artworkRect.x * scaleX,
         artworkRect.y * scaleY,
@@ -109,8 +106,8 @@ Rectangle MainMenu::scaleRectToScreen(Rectangle artworkRect) {
     };
 }
 
-MainMenuAction MainMenu::update(float deltaTime) {
-    const Vector2 mouseArtwork = screenToArtwork(GetMousePosition());
+MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
+    const Vector2 mouseArtwork = virtualToArtwork(virtualMouse);
 
     startHovered_ = CheckCollisionPointRec(mouseArtwork, kStartHitbox);
     aboutHovered_ = CheckCollisionPointRec(mouseArtwork, kAboutHitbox);
@@ -142,23 +139,20 @@ MainMenuAction MainMenu::update(float deltaTime) {
 }
 
 void MainMenu::render() const {
-    const float screenW = static_cast<float>(GetScreenWidth());
-    const float screenH = static_cast<float>(GetScreenHeight());
-
-    drawTextureRect(background_, {0.0f, 0.0f, screenW, screenH});
+    drawTextureRect(background_, {0.0f, 0.0f, Viewport::kWidthF, Viewport::kHeightF});
 
     drawTextureRect(
         startHovered_ ? startHover_ : startNormal_,
-        scaleRectToScreen(kStartTextArtworkRect)
+        scaleArtworkToVirtual(kStartTextArtworkRect)
     );
 
     drawTextureRect(
         aboutHovered_ ? aboutHover_ : aboutNormal_,
-        scaleRectToScreen(kAboutTextArtworkRect)
+        scaleArtworkToVirtual(kAboutTextArtworkRect)
     );
 
     if (quitButton_.id != 0) {
-        const Rectangle baseDest = scaleRectToScreen(kQuitArtworkRect);
+        const Rectangle baseDest = scaleArtworkToVirtual(kQuitArtworkRect);
         const float scaledW = baseDest.width * quitScale_;
         const float scaledH = baseDest.height * quitScale_;
         const Rectangle src{
@@ -178,9 +172,7 @@ void MainMenu::render() const {
 }
 
 void MainMenu::renderAbout() const {
-    const float screenW = static_cast<float>(GetScreenWidth());
-    const float screenH = static_cast<float>(GetScreenHeight());
-    drawTextureRect(aboutBackground_, {0.0f, 0.0f, screenW, screenH});
+    drawTextureRect(aboutBackground_, {0.0f, 0.0f, Viewport::kWidthF, Viewport::kHeightF});
 }
 
 } // namespace game::ui

@@ -26,6 +26,7 @@ add_executable(FASTDefense
     src/ui/GameWindow.cpp
     src/ui/MainMenu.h
     src/ui/MainMenu.cpp
+    src/ui/Viewport.h
     src/logic/GameState.h
     src/logic/GameState.cpp
 )

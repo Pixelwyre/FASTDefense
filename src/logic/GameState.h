@@ -18,7 +18,7 @@ public:
     void init();
     void shutdown();
 
-    void update(float deltaTime);
+    void update(float deltaTime, Vector2 virtualMouse);
     void render() const;
     bool shouldClose() const;
 
