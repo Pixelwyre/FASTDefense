@@ -1,11 +1,12 @@
 #pragma once
 
 #include <stdexcept>
+#include <utility>
 #include "DynamicSafeArray.h"
 
 template <typename T>
 DynamicSafeArray<T>::DynamicSafeArray(unsigned int initCap) {
-    data = new T[initCap];
+    data = initCap > 0 ? new T[initCap] : nullptr;
     size = 0;
     capacity = initCap;
 }
@@ -13,6 +14,28 @@ DynamicSafeArray<T>::DynamicSafeArray(unsigned int initCap) {
 template <typename T>
 DynamicSafeArray<T>::~DynamicSafeArray() {
     delete[] data;
+}
+
+template <typename T>
+DynamicSafeArray<T>::DynamicSafeArray(DynamicSafeArray&& other) noexcept
+    : data(other.data), size(other.size), capacity(other.capacity) {
+    other.data = nullptr;
+    other.size = 0;
+    other.capacity = 0;
+}
+
+template <typename T>
+DynamicSafeArray<T>& DynamicSafeArray<T>::operator=(DynamicSafeArray&& other) noexcept {
+    if (this != &other) {
+        delete[] data;
+        data = other.data;
+        size = other.size;
+        capacity = other.capacity;
+        other.data = nullptr;
+        other.size = 0;
+        other.capacity = 0;
+    }
+    return *this;
 }
 
 template <typename T>
@@ -34,9 +57,17 @@ const T& DynamicSafeArray<T>::at(unsigned int idx) const {
 template <typename T>
 void DynamicSafeArray<T>::push_back(const T& val) {
     if (size >= capacity) {
-        resize(capacity * 2);
+        resize(capacity == 0 ? 1 : capacity * 2);
     }
     data[size++] = val;
+}
+
+template <typename T>
+void DynamicSafeArray<T>::push_back(T&& val) {
+    if (size >= capacity) {
+        resize(capacity == 0 ? 1 : capacity * 2);
+    }
+    data[size++] = std::move(val);
 }
 
 template <typename T>
@@ -61,7 +92,7 @@ template <typename T>
 void DynamicSafeArray<T>::resize(unsigned int newCap) {
     T* newData = new T[newCap];
     for (unsigned int i = 0; i < size; ++i) {
-        newData[i] = data[i];
+        newData[i] = std::move(data[i]);
     }
     delete[] data;
     data = newData;
