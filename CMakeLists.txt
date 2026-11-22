@@ -31,6 +31,8 @@ add_executable(FASTDefense
     src/logic/GameState.cpp
     src/logic/dsa/structures/DynamicSafeArray.h
     src/logic/dsa/structures/DynamicSafeArray.tpp
+    src/logic/dsa/structures/DoublyLinkedList.h
+    src/logic/dsa/structures/DoublyLinkedList.tpp
 )
 
 target_include_directories(FASTDefense PRIVATE
