@@ -5,16 +5,20 @@
 namespace game::ui {
 
 GameWindow::GameWindow() {
-    InitWindow(800, 600, "FAST Defense");
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
+    InitWindow(1280, 720, "FAST Defense");
     SetTargetFPS(60);
+    SetExitKey(KEY_NULL);
+    gameState_.init();
 }
 
 GameWindow::~GameWindow() {
+    gameState_.shutdown();
     CloseWindow();
 }
 
 void GameWindow::run() {
-    while (!WindowShouldClose()) {
+    while (!WindowShouldClose() && !gameState_.shouldClose()) {
         const float deltaTime = GetFrameTime();
         gameState_.update(deltaTime);
 
@@ -26,4 +30,3 @@ void GameWindow::run() {
 }
 
 } // namespace game::ui
-
