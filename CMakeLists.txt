@@ -35,6 +35,7 @@ add_executable(FASTDefense
     src/logic/dsa/structures/DoublyLinkedList.tpp
     src/logic/dsa/structures/Queue.h
     src/logic/dsa/structures/Stack.h
+    src/logic/dsa/structures/BinaryHeap.h
 )
 
 target_include_directories(FASTDefense PRIVATE

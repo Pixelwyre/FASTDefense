@@ -24,6 +24,14 @@ T& DynamicSafeArray<T>::at(unsigned int idx) {
 }
 
 template <typename T>
+const T& DynamicSafeArray<T>::at(unsigned int idx) const {
+    if (idx >= size) {
+        throw std::out_of_range("Index out of range");
+    }
+    return data[idx];
+}
+
+template <typename T>
 void DynamicSafeArray<T>::push_back(const T& val) {
     if (size >= capacity) {
         resize(capacity * 2);
@@ -32,8 +40,21 @@ void DynamicSafeArray<T>::push_back(const T& val) {
 }
 
 template <typename T>
+void DynamicSafeArray<T>::pop_back() {
+    if (size == 0) {
+        throw std::out_of_range("pop_back on empty array");
+    }
+    --size;
+}
+
+template <typename T>
 unsigned int DynamicSafeArray<T>::getSize() const {
     return size;
+}
+
+template <typename T>
+bool DynamicSafeArray<T>::empty() const {
+    return size == 0;
 }
 
 template <typename T>

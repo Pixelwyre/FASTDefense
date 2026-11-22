@@ -12,8 +12,11 @@ public:
     DynamicSafeArray& operator=(const DynamicSafeArray&) = delete;
 
     T& at(unsigned int idx);
+    const T& at(unsigned int idx) const;
     void push_back(const T& val);
+    void pop_back();
     unsigned int getSize() const;
+    bool empty() const;
 private:
     void resize(unsigned int newCap);
 };
