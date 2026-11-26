@@ -25,6 +25,7 @@ public:
 
 private:
     static Texture2D loadMenuTexture(const char* filename);
+    static Font loadGameFont(const char* filename, int fontSize);
 
     Texture2D background_{};
     Texture2D aboutBackground_{};
@@ -33,8 +34,10 @@ private:
     Texture2D aboutNormal_{};
     Texture2D aboutHover_{};
     Texture2D quitButton_{};
+    Font pixelFont_{};
 
     bool loaded_{false};
+    bool hasCustomFont_{false};
     bool startHovered_{false};
     bool aboutHovered_{false};
     bool quitHovered_{false};

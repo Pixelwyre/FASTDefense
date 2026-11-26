@@ -54,6 +54,18 @@ Texture2D MainMenu::loadMenuTexture(const char* filename) {
     return texture;
 }
 
+Font MainMenu::loadGameFont(const char* filename, int fontSize) {
+    const std::string localPath = std::string("assets/fonts/") + filename;
+    const std::string parentPath = std::string("../assets/fonts/") + filename;
+    const char* resolvedPath = FileExists(localPath.c_str()) ? localPath.c_str() : parentPath.c_str();
+
+    Font font = LoadFontEx(resolvedPath, fontSize, nullptr, 0);
+    if (font.texture.id != 0 && font.texture.id != GetFontDefault().texture.id) {
+        SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
+    }
+    return font;
+}
+
 void MainMenu::load() {
     if (loaded_) {
         return;
@@ -66,6 +78,8 @@ void MainMenu::load() {
     aboutNormal_ = loadMenuTexture("btn_about_normal.png");
     aboutHover_ = loadMenuTexture("btn_about_hover.png");
     quitButton_ = loadMenuTexture("btn_quit.png");
+    pixelFont_ = loadGameFont("mota_pixel_bold.otf", 96);
+    hasCustomFont_ = (pixelFont_.texture.id != 0 && pixelFont_.texture.id != GetFontDefault().texture.id);
     loaded_ = true;
 }
 
@@ -81,6 +95,11 @@ void MainMenu::unload() {
     unloadIfValid(aboutNormal_);
     unloadIfValid(aboutHover_);
     unloadIfValid(quitButton_);
+    if (hasCustomFont_) {
+        UnloadFont(pixelFont_);
+        pixelFont_ = {};
+        hasCustomFont_ = false;
+    }
     loaded_ = false;
     SetMouseCursor(MOUSE_CURSOR_DEFAULT);
 }
@@ -142,6 +161,63 @@ void MainMenu::render() const {
 
 void MainMenu::renderAbout() const {
     drawTextureRect(aboutBackground_, {0.0f, 0.0f, Viewport::kWidthF, Viewport::kHeightF});
+
+    const Font& font = hasCustomFont_ ? pixelFont_ : GetFontDefault();
+
+    constexpr float kCenterX = 960.0f;
+    constexpr float kRowLeftX = 490.0f;
+    constexpr float kRowRightX = 1430.0f;
+
+    const char* heading = "GAME MADE BY";
+    constexpr float kHeadingSize = 68.0f;
+    constexpr float kHeadingSpacing = 3.0f;
+    const Vector2 headingSize = MeasureTextEx(font, heading, kHeadingSize, kHeadingSpacing);
+    const Vector2 headingPos{kCenterX - headingSize.x * 0.5f, 325.0f};
+    DrawTextEx(font, heading, {headingPos.x + 2.0f, headingPos.y + 2.0f}, kHeadingSize, kHeadingSpacing, {255, 245, 225, 160});
+    DrawTextEx(font, heading, headingPos, kHeadingSize, kHeadingSpacing, {59, 35, 20, 255});
+
+    DrawLineEx({520.0f, 415.0f}, {1400.0f, 415.0f}, 4.0f, {140, 90, 43, 200});
+
+    struct CreditEntry {
+        const char* name;
+        const char* roll;
+        float y;
+    };
+
+    constexpr CreditEntry kCredits[] = {
+        {"Muhammad Sameer Adnan", "25K-0600", 465.0f},
+        {"Muhammad Rohail", "25K-0804", 545.0f},
+        {"Muhammad Shayan Asim", "25K-0557", 625.0f},
+    };
+
+    constexpr float kRowFontSize = 46.0f;
+    constexpr float kRowSpacing = 2.0f;
+    for (const CreditEntry& entry : kCredits) {
+        DrawTextEx(font, entry.name, {kRowLeftX, entry.y}, kRowFontSize, kRowSpacing, {48, 30, 18, 255});
+
+        const Vector2 rollSize = MeasureTextEx(font, entry.roll, kRowFontSize, kRowSpacing);
+        DrawTextEx(
+            font,
+            entry.roll,
+            {kRowRightX - rollSize.x, entry.y},
+            kRowFontSize,
+            kRowSpacing,
+            {26, 86, 148, 255}
+        );
+    }
+
+    const char* footer = "Press ESC to return to Main Menu";
+    constexpr float kFooterSize = 28.0f;
+    constexpr float kFooterSpacing = 1.5f;
+    const Vector2 footerSize = MeasureTextEx(font, footer, kFooterSize, kFooterSpacing);
+    DrawTextEx(
+        font,
+        footer,
+        {kCenterX - footerSize.x * 0.5f, 750.0f},
+        kFooterSize,
+        kFooterSpacing,
+        {110, 82, 58, 230}
+    );
 }
 
 } // namespace game::ui
