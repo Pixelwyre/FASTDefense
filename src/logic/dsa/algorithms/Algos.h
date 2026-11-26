@@ -95,10 +95,48 @@ void dijkstra(unsigned int start, const Graph<T>& adj) {
 // TODO(gameplay): Add dijkstraShortestPath(graph, start, goal) returning DynamicSafeArray<unsigned int>
 // via parent tracking for weighted enemy routing across grass and Ice Tower slow zones.
 
-// ============================================================================
-// 3. Prim's Minimum Spanning Tree (MST)
-// ============================================================================
+/**
+ * @brief Computes the total edge weight of the Minimum Spanning Tree starting at vertex 0 using Prim's algorithm.
+ * @tparam T Vertex payload type stored in @p adj.
+ * @param adj Connected undirected weighted graph.
+ * @return Sum of edge weights in the MST, or 0.0f if @p adj is empty.
+ * @complexity O((V + E) log V) time, O(V + E) auxiliary space.
+ */
+template <typename T>
+float primMST(const Graph<T>& adj) {
+    unsigned int size = adj.getVertexCount();
+    if (size == 0) return 0.0f;
 
+    PriorityQueue<HeapNode, true> pq;
+    DynamicSafeArray visited(size, false);
+
+    float res = 0.0f;
+    pq.push(HeapNode{0.0f, 0});
+
+    while (!pq.empty()) {
+        HeapNode p = pq.pop();
+
+        float wt = p.dist;
+        unsigned int u = p.vertex;
+
+        if (visited[u]) continue;
+
+        res += wt;
+        visited[u] = true;
+
+        for (const auto& edge : adj.getNeighbors(u)) {
+            unsigned int v = edge.to;
+            float weight = edge.weight;
+
+            if (!visited[v]) pq.push(HeapNode{weight, v});
+        }
+    }
+
+    return res;
+}
+
+// TODO(gameplay): Add primMSTEdges(adj, root) returning DynamicSafeArray<MSTEdge> (from, to, weight)
+// so PowerGrid can render live MST cables from the generator (vertex 0) to placed towers.
 
 // ============================================================================
 // 4. Recursive Backtracking (Path / Barricade Validation)
