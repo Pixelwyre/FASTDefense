@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include "DynamicSafeArray.h"
 
+namespace dsa {
+
 template <typename T>
 class Graph {
     DynamicSafeArray<DynamicSafeArray<unsigned int>> adj;
@@ -60,3 +62,5 @@ public:
 
     bool empty() const { return vertices.empty(); }
 };
+
+} // namespace dsa

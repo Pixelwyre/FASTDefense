@@ -4,6 +4,8 @@
 #include <utility>
 #include "DynamicSafeArray.h"
 
+namespace dsa {
+
 template <typename T>
 DynamicSafeArray<T>::DynamicSafeArray(unsigned int initCap) {
     data = initCap > 0 ? new T[initCap] : nullptr;
@@ -98,3 +100,5 @@ void DynamicSafeArray<T>::resize(unsigned int newCap) {
     data = newData;
     capacity = newCap;
 }
+
+} // namespace dsa

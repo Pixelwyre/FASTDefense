@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include "DoublyLinkedList.h"
 
+namespace dsa {
+
 template <typename T>
 DoublyLinkedList<T>::~DoublyLinkedList() {
     while (head) {
@@ -89,3 +91,5 @@ template <typename T>
 bool DoublyLinkedList<T>::empty() const {
     return size == 0;
 }
+
+} // namespace dsa

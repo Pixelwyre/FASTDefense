@@ -1,5 +1,7 @@
 #pragma once
 
+namespace dsa {
+
 template <typename T>
 class DynamicSafeArray {
     T* data;
@@ -23,5 +25,7 @@ public:
 private:
     void resize(unsigned int newCap);
 };
+
+} // namespace dsa
 
 #include "DynamicSafeArray.tpp"

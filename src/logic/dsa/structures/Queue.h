@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include "DoublyLinkedList.h"
 
+namespace dsa {
+
 template <typename T>
 class Queue {
     DoublyLinkedList<T> list;
@@ -33,3 +35,5 @@ public:
         return list.empty();
     }
 };
+
+} // namespace dsa

@@ -4,6 +4,8 @@
 #include <utility>
 #include "DynamicSafeArray.h"
 
+namespace dsa {
+
 template <typename T>
 class BinaryHeap {
     DynamicSafeArray<T> data;
@@ -72,3 +74,5 @@ public:
         return data.empty();
     }
 };
+
+} // namespace dsa

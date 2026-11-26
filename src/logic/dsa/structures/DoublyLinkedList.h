@@ -1,5 +1,7 @@
 #pragma once
 
+namespace dsa {
+
 template <typename T>
 class DoublyLinkedList {
     struct Node {
@@ -27,5 +29,7 @@ public:
     unsigned int getSize() const;
     bool empty() const;
 };
+
+} // namespace dsa
 
 #include "DoublyLinkedList.tpp"

@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include "BinaryHeap.h"
 
+namespace dsa {
+
 template <typename T>
 class PriorityQueue {
     BinaryHeap<T> heap;
@@ -27,3 +29,5 @@ public:
         return heap.empty();
     }
 };
+
+} // namespace dsa
