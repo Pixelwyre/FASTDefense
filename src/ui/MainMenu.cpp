@@ -116,6 +116,11 @@ MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
     const bool anyHovered = startHovered_ || aboutHovered_ || quitHovered_;
     SetMouseCursor(anyHovered ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        SetMouseCursor(MOUSE_CURSOR_DEFAULT);
+        return MainMenuAction::Quit;
+    }
+
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         if (startHovered_) {
             SetMouseCursor(MOUSE_CURSOR_DEFAULT);
