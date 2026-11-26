@@ -6,12 +6,22 @@
 namespace dsa {
 
 /**
- * @brief Adjacency-list graph storing vertex payloads and neighbor lists in DynamicSafeArray.
+ * @brief Weighted adjacency-list graph storing vertex payloads and neighbor edges in DynamicSafeArray.
  * @tparam T Payload type associated with each vertex.
  */
 template <typename T>
 class Graph {
-    DynamicSafeArray<DynamicSafeArray<unsigned int>> adj;
+public:
+    /**
+     * @brief Directed weighted adjacency entry pointing to neighbor vertex @c to.
+     */
+    struct Edge {
+        unsigned int to;
+        float weight;
+    };
+
+private:
+    DynamicSafeArray<DynamicSafeArray<Edge>> adj;
     DynamicSafeArray<T> vertices;
     bool directed;
 
@@ -32,23 +42,51 @@ public:
     unsigned int addVertex(const T& value) {
         unsigned int id = vertices.getSize();
         vertices.push_back(value);
-        adj.push_back(DynamicSafeArray<unsigned int>());
+        adj.push_back(DynamicSafeArray<Edge>());
         return id;
     }
 
     /**
-     * @brief Connects vertex @p u to vertex @p v (and @p v to @p u if undirected).
+     * @brief Connects vertex @p u to vertex @p v with @p weight (and @p v to @p u if undirected).
      * @param u Source vertex ID.
      * @param v Destination vertex ID.
+     * @param weight Edge traversal cost (defaults to 1.0f for unweighted graphs).
      * @throws std::out_of_range if either vertex ID is invalid.
      * @complexity O(1) amortized time.
      */
-    void addEdge(unsigned int u, unsigned int v) {
+    void addEdge(unsigned int u, unsigned int v, float weight = 1.0f) {
         if (u >= adj.getSize() || v >= adj.getSize())
             throw std::out_of_range("Invalid vertex");
-        adj.at(u).push_back(v);
+        adj.at(u).push_back({v, weight});
         if (!directed)
-            adj.at(v).push_back(u);
+            adj.at(v).push_back({u, weight});
+    }
+
+    /**
+     * @brief Updates the traversal weight of an existing edge between @p u and @p v.
+     * @param u Source vertex ID.
+     * @param v Destination vertex ID.
+     * @param weight New edge weight (e.g. elevated cost inside an Ice Tower slow zone).
+     * @throws std::out_of_range if either vertex ID is invalid.
+     * @complexity O(deg(u) + deg(v)) time, O(1) space.
+     */
+    void setEdgeWeight(unsigned int u, unsigned int v, float weight) {
+        if (u >= adj.getSize() || v >= adj.getSize())
+            throw std::out_of_range("Invalid vertex");
+        auto& uNeighbors = adj.at(u);
+        for (unsigned int i = 0; i < uNeighbors.getSize(); ++i) {
+            if (uNeighbors.at(i).to == v) {
+                uNeighbors.at(i).weight = weight;
+            }
+        }
+        if (!directed) {
+            auto& vNeighbors = adj.at(v);
+            for (unsigned int i = 0; i < vNeighbors.getSize(); ++i) {
+                if (vNeighbors.at(i).to == u) {
+                    vNeighbors.at(i).weight = weight;
+                }
+            }
+        }
     }
 
     /**
@@ -65,13 +103,13 @@ public:
     }
 
     /**
-     * @brief Returns the adjacency list of neighbor IDs for vertex @p u.
+     * @brief Returns the adjacency list of weighted edges leaving vertex @p u.
      * @param u Zero-based vertex ID.
-     * @return Const reference to the neighbor list of @p u.
+     * @return Const reference to the outgoing Edge list of @p u.
      * @throws std::out_of_range if @p u >= vertex count.
      * @complexity O(1) time and space.
      */
-    const DynamicSafeArray<unsigned int>& getNeighbors(unsigned int u) const {
+    const DynamicSafeArray<Edge>& getNeighbors(unsigned int u) const {
         if (u >= adj.getSize())
             throw std::out_of_range("Invalid vertex");
         return adj.at(u);
@@ -88,7 +126,7 @@ public:
     bool hasEdge(unsigned int u, unsigned int v) const {
         const auto& neighbors = getNeighbors(u);
         for (unsigned int i = 0; i < neighbors.getSize(); ++i)
-            if (neighbors.at(i) == v) return true;
+            if (neighbors.at(i).to == v) return true;
         return false;
     }
 

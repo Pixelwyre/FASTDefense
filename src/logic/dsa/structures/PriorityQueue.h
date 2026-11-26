@@ -6,12 +6,13 @@
 namespace dsa {
 
 /**
- * @brief Priority queue adapter backed by BinaryHeap.
- * @tparam T Comparable element type ordered by BinaryHeap.
+ * @brief Priority queue adapter backed by BinaryHeap (max-heap by default, or min-heap if @p MinHeap is true).
+ * @tparam T Comparable element type supporting operator<.
+ * @tparam MinHeap False for a max-priority queue (default), true for a min-priority queue.
  */
-template <typename T>
+template <typename T, bool MinHeap = false>
 class PriorityQueue {
-    BinaryHeap<T> heap;
+    BinaryHeap<T, MinHeap> heap;
 public:
     /**
      * @brief Inserts an element into the priority queue.

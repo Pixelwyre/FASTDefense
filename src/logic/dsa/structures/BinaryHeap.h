@@ -7,12 +7,25 @@
 namespace dsa {
 
 /**
- * @brief Array-backed complete binary max-heap implemented over DynamicSafeArray.
- * @tparam T Comparable element type supporting operator< and operator>.
+ * @brief Array-backed complete binary heap (max-heap by default, or min-heap when @p MinHeap is true).
+ * @tparam T Comparable element type supporting operator<.
+ * @tparam MinHeap False for a max-heap (default), true for a min-heap.
  */
-template <typename T>
+template <typename T, bool MinHeap = false>
 class BinaryHeap {
     DynamicSafeArray<T> data;
+
+    /**
+     * @brief Returns true if @p a should sit higher in the heap than @p b.
+     * @complexity O(1) time and space.
+     */
+    bool hasHigherPriority(const T& a, const T& b) const {
+        if constexpr (MinHeap) {
+            return a < b;
+        } else {
+            return b < a;
+        }
+    }
 
     /**
      * @brief Restores heap order by moving node @p i upward toward the root.
@@ -22,7 +35,7 @@ class BinaryHeap {
     void sift_up(unsigned int i) {
         while (i > 0) {
             unsigned int parent = (i - 1) / 2;
-            if (data.at(parent) < data.at(i)) {
+            if (hasHigherPriority(data.at(i), data.at(parent))) {
                 std::swap(data.at(parent), data.at(i));
                 i = parent;
             } else {
@@ -41,17 +54,17 @@ class BinaryHeap {
         while (true) {
             unsigned int left = 2 * i + 1;
             unsigned int right = 2 * i + 2;
-            unsigned int largest = i;
+            unsigned int best = i;
 
-            if (left < size && data.at(left) > data.at(largest)) {
-                largest = left;
+            if (left < size && hasHigherPriority(data.at(left), data.at(best))) {
+                best = left;
             }
-            if (right < size && data.at(right) > data.at(largest)) {
-                largest = right;
+            if (right < size && hasHigherPriority(data.at(right), data.at(best))) {
+                best = right;
             }
-            if (largest != i) {
-                std::swap(data.at(i), data.at(largest));
-                i = largest;
+            if (best != i) {
+                std::swap(data.at(i), data.at(best));
+                i = best;
             } else {
                 break;
             }
@@ -60,7 +73,7 @@ class BinaryHeap {
 
 public:
     /**
-     * @brief Inserts @p value into the heap and preserves the max-heap invariant.
+     * @brief Inserts @p value into the heap and preserves the heap invariant.
      * @param value Element to insert.
      * @complexity O(log N) amortized time.
      */
@@ -70,7 +83,7 @@ public:
     }
 
     /**
-     * @brief Removes and returns the maximum element at the root.
+     * @brief Removes and returns the highest-priority element at the root.
      * @return Value of the extracted root element.
      * @throws std::out_of_range if the heap is empty.
      * @complexity O(log N) time, O(1) auxiliary space.
@@ -87,7 +100,7 @@ public:
     }
 
     /**
-     * @brief Peeks at the maximum element without removing it.
+     * @brief Peeks at the root element without removing it.
      * @return Const reference to the root element.
      * @throws std::out_of_range if the heap is empty.
      * @complexity O(1) time and space.
