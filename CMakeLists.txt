@@ -38,6 +38,7 @@ add_executable(FASTDefense
     src/logic/dsa/structures/BinaryHeap.h
     src/logic/dsa/structures/PriorityQueue.h
     src/logic/dsa/structures/Graph.h
+    src/logic/dsa/algorithms/Algos.h
 )
 
 target_include_directories(FASTDefense PRIVATE
