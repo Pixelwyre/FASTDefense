@@ -14,6 +14,16 @@ DynamicSafeArray<T>::DynamicSafeArray(unsigned int initCap) {
 }
 
 template <typename T>
+DynamicSafeArray<T>::DynamicSafeArray(unsigned int count, const T& fillVal) {
+    data = count > 0 ? new T[count] : nullptr;
+    size = count;
+    capacity = count;
+    for (unsigned int i = 0; i < count; ++i) {
+        data[i] = fillVal;
+    }
+}
+
+template <typename T>
 DynamicSafeArray<T>::~DynamicSafeArray() {
     delete[] data;
 }
@@ -54,6 +64,36 @@ const T& DynamicSafeArray<T>::at(unsigned int idx) const {
         throw std::out_of_range("Index out of range");
     }
     return data[idx];
+}
+
+template <typename T>
+T& DynamicSafeArray<T>::operator[](unsigned int idx) {
+    return at(idx);
+}
+
+template <typename T>
+const T& DynamicSafeArray<T>::operator[](unsigned int idx) const {
+    return at(idx);
+}
+
+template <typename T>
+T* DynamicSafeArray<T>::begin() {
+    return data;
+}
+
+template <typename T>
+T* DynamicSafeArray<T>::end() {
+    return data + size;
+}
+
+template <typename T>
+const T* DynamicSafeArray<T>::begin() const {
+    return data;
+}
+
+template <typename T>
+const T* DynamicSafeArray<T>::end() const {
+    return data + size;
 }
 
 template <typename T>

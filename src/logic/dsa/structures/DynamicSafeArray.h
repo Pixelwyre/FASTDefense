@@ -20,6 +20,14 @@ public:
     DynamicSafeArray(unsigned int initCap = 10);
 
     /**
+     * @brief Constructs an array of @p count elements each initialized to @p fillVal.
+     * @param count Number of elements to create.
+     * @param fillVal Initial value copied into every element.
+     * @complexity O(count) time and space.
+     */
+    DynamicSafeArray(unsigned int count, const T& fillVal);
+
+    /**
      * @brief Releases the heap-allocated element buffer.
      * @complexity O(N) time (element destruction), O(1) auxiliary space.
      */
@@ -60,6 +68,52 @@ public:
      * @complexity O(1) time and space.
      */
     const T& at(unsigned int idx) const;
+
+    /**
+     * @brief Subscript operator delegating to bounds-checked at().
+     * @param idx Zero-based element index.
+     * @return Reference to the element at @p idx.
+     * @throws std::out_of_range if @p idx >= size.
+     * @complexity O(1) time and space.
+     */
+    T& operator[](unsigned int idx);
+
+    /**
+     * @brief Const subscript operator delegating to bounds-checked at().
+     * @param idx Zero-based element index.
+     * @return Const reference to the element at @p idx.
+     * @throws std::out_of_range if @p idx >= size.
+     * @complexity O(1) time and space.
+     */
+    const T& operator[](unsigned int idx) const;
+
+    /**
+     * @brief Returns a pointer to the first element for range-based for loops.
+     * @return Pointer to the start of storage (or nullptr if unallocated).
+     * @complexity O(1) time and space.
+     */
+    T* begin();
+
+    /**
+     * @brief Returns a pointer one past the last active element.
+     * @return End pointer (data + size).
+     * @complexity O(1) time and space.
+     */
+    T* end();
+
+    /**
+     * @brief Returns a const pointer to the first element for range-based for loops.
+     * @return Const pointer to the start of storage.
+     * @complexity O(1) time and space.
+     */
+    const T* begin() const;
+
+    /**
+     * @brief Returns a const pointer one past the last active element.
+     * @return Const end pointer (data + size).
+     * @complexity O(1) time and space.
+     */
+    const T* end() const;
 
     /**
      * @brief Appends a copy of @p val to the end, doubling capacity when full.
