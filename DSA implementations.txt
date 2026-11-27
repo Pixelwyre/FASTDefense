@@ -15,6 +15,66 @@ custom algorithms inside namespace `dsa::algorithms` (src/logic/dsa/algorithms/)
 Rather than forcing structures into artificial console demos, each structure
 solves a concrete real-time game engineering problem at 60 frames per second.
 
+--------------------------------------------------------------------------------
+AT A GLANCE — EVERY STRUCTURE & ALGORITHM USED IN THE GAME
+--------------------------------------------------------------------------------
+CUSTOM DATA STRUCTURES (src/logic/dsa/structures/)
+
+1. DynamicSafeArray<T> (DynamicSafeArray.h / .tpp)
+   - Tower build pads & blocked barricade masks (GridMap)
+   - Computed enemy waypoint paths & coordinates (Enemy)
+   - Active power-grid MST cable edges (PowerGrid)
+   - Per-frame Y-sorted entity render buffer for Merge Sort (GameState::render)
+   - Internal storage for BinaryHeap and vertex/adjacency lists in Graph
+
+2. DoublyLinkedList<T> (DoublyLinkedList.h / .tpp)
+   - Live active enemies list with O(1) mid-frame removeNode() kills (GameState)
+   - In-flight projectiles list & impact cleanup (GameState)
+   - Transient visual effects list: blasts, gold popups, gate-breach alerts
+   - Internal backing store for both Queue<T> and Stack<T>
+
+3. Queue<T> (Queue.h)
+   - Endless escalating enemy wave scheduler / spawn timings (WaveManager)
+   - Level-by-level frontier queue inside BFS pathfinding (Algos.h)
+
+4. Stack<T> (Stack.h)
+   - LIFO [Z] Tower Placement Undo + exact Base/Pad/Wire gold refund (UndoManager)
+   - Parent-chain reversal when reconstructing paths in BFS & Dijkstra (Algos.h)
+
+5. BinaryHeap<T, MinHeap> & PriorityQueue<T, MinHeap> (BinaryHeap.h, PriorityQueue.h)
+   - Max-Heap tower target selection: SmartRisk points (<320px gate urgency + HP
+     + breach damage), Ice/Tesla un-CC'd spread, and clickable live modes
+     (SMART / FIRST / LAST / STRONG) in Tower::acquireTarget()
+   - Min-Heap open-set frontier for Dijkstra shortest path & Prim's MST (Algos.h)
+
+6. Graph<T> (Graph.h)
+   - Weighted campus navigation map (Stage 1: 19 road/brick nodes; Stage 2: 13
+     tuff-paver plaza nodes) with dynamic slow-zone weights (GridMap)
+   - Euclidean-weighted tower power network rooted at Generator Vertex 0 (PowerGrid)
+
+CUSTOM ALGORITHMS (src/logic/dsa/algorithms/Algos.h)
+
+1. Breadth-First Search — bfsShortestPath() & hasUnblockedPath()
+   - Uniform-cost paved road pathfinding on Stage 1 when no Ice slow zones exist
+   - Spawn-to-goal reachability check during Stage 2 barricade backtracking
+
+2. Dijkstra's Shortest Path — dijkstraShortestPath()
+   - Weighted pathfinding when Ice Tower oval slow zones (weight = 5.0) or
+     Stage 2 blocked roadblocks require enemies to weave onto cheaper lanes
+
+3. Prim's Minimum Spanning Tree — primMSTEdges()
+   - Grows an acyclic minimum-cable-length power network outward from the stage
+     Power Generator (Vertex 0) to every tower and computes live wire surcharges
+     (eliminating cycles without needing a separate DSU class)
+
+4. Recursive Backtracking — placeBarricadesBacktrack()
+   - Places 2 stylized hazard roadblocks on Stage 2's central tuff-paver plaza
+     while rolling back any choice that seals off the path to CS Building stairs
+
+5. Stable Merge Sort — mergeSort()
+   - Painter's Algorithm Y-depth sorting across all towers and active enemies every
+     frame so sprites overlap cleanly in 2.5D perspective without frame flicker
+
 ================================================================================
 PART 1 — CUSTOM DATA STRUCTURES (WHERE & WHY EACH IS USED)
 ================================================================================
