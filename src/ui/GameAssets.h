@@ -28,7 +28,22 @@ public:
     GameAssets& operator=(const GameAssets&) = delete;
 
     /**
-     * @brief Loads all gameplay tower, enemy, HUD, and font assets from assets/.
+     * @brief Loads only the pixel font immediately so Frame 1 of the loading screen renders crisply.
+     */
+    void loadFontOnly();
+
+    /**
+     * @brief Loads the 4 defensive tower sprites and HUD pause icon.
+     */
+    void loadTowersAndHud();
+
+    /**
+     * @brief Loads all 3 four-frame animated enemy sprite sets and marks assets ready.
+     */
+    void loadEnemySprites();
+
+    /**
+     * @brief Convenience loader executing all asset stages synchronously.
      */
     void load();
 

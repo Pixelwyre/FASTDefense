@@ -42,8 +42,23 @@ Texture2D GameAssets::loadSpriteTexture(const char* relativePath) {
     return tex;
 }
 
-void GameAssets::load() {
-    if (loaded_) {
+void GameAssets::loadFontOnly() {
+    if (pixelFont_.texture.id != 0) {
+        return;
+    }
+
+    const std::string fontPath = resolveAssetPath("fonts/mota_pixel_bold.otf");
+    pixelFont_ = LoadFontEx(fontPath.c_str(), 64, nullptr, 0);
+    hasCustomFont_ = (pixelFont_.texture.id != 0 && pixelFont_.texture.id != GetFontDefault().texture.id);
+    if (hasCustomFont_) {
+        SetTextureFilter(pixelFont_.texture, TEXTURE_FILTER_BILINEAR);
+    } else {
+        pixelFont_ = GetFontDefault();
+    }
+}
+
+void GameAssets::loadTowersAndHud() {
+    if (towerNormal_.id != 0) {
         return;
     }
 
@@ -51,6 +66,13 @@ void GameAssets::load() {
     towerIce_ = loadSpriteTexture("sprites/towers/tower_ice.png");
     towerTesla_ = loadSpriteTexture("sprites/towers/tower_tesla.png");
     towerArtillery_ = loadSpriteTexture("sprites/towers/tower_artillery.png");
+    pauseButton_ = loadSpriteTexture("ui/hud/btn_pause.png");
+}
+
+void GameAssets::loadEnemySprites() {
+    if (loaded_) {
+        return;
+    }
 
     normalEnemy_.idle = loadSpriteTexture("sprites/enemies/normal/enemy_normal_idle.png");
     normalEnemy_.run1 = loadSpriteTexture("sprites/enemies/normal/enemy_normal_run_1.png");
@@ -67,25 +89,16 @@ void GameAssets::load() {
     juggernautEnemy_.run2 = loadSpriteTexture("sprites/enemies/juggernaut/enemy_juggernaut_run_2.png");
     juggernautEnemy_.attack = loadSpriteTexture("sprites/enemies/juggernaut/enemy_juggernaut_attack.png");
 
-    pauseButton_ = loadSpriteTexture("ui/hud/btn_pause.png");
-
-    const std::string fontPath = resolveAssetPath("fonts/mota_pixel_bold.otf");
-    pixelFont_ = LoadFontEx(fontPath.c_str(), 64, nullptr, 0);
-    hasCustomFont_ = (pixelFont_.texture.id != 0 && pixelFont_.texture.id != GetFontDefault().texture.id);
-    if (hasCustomFont_) {
-        SetTextureFilter(pixelFont_.texture, TEXTURE_FILTER_BILINEAR);
-    } else {
-        pixelFont_ = GetFontDefault();
-    }
-
     loaded_ = true;
 }
 
-void GameAssets::unload() {
-    if (!loaded_) {
-        return;
-    }
+void GameAssets::load() {
+    loadFontOnly();
+    loadTowersAndHud();
+    loadEnemySprites();
+}
 
+void GameAssets::unload() {
     unloadTex(towerNormal_);
     unloadTex(towerIce_);
     unloadTex(towerTesla_);

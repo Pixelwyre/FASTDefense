@@ -27,10 +27,14 @@ float distSquared(Vector2 a, Vector2 b) {
 GameState::GameState() = default;
 
 void GameState::init() {
-    mainMenu_.load();
-    assets_.load();
-    audio_.init();
-    audio_.setMusicTrack(game::audio::MusicTrack::MainMenu);
+    assets_.loadFontOnly();
+    phase_ = GameplayPhase::Loading;
+    loadingStep_ = 0;
+    loadingFrameDelay_ = 2;
+    loadingTarget_ = 0.08f;
+    displayProgress_ = 0.04f;
+    loadingHoldTimer_ = 0.0f;
+    loadingStatus_ = "Loading menu interface & campus art...";
 }
 
 void GameState::shutdown() {
@@ -502,6 +506,61 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
     audio_.update(deltaTime, duckMusic);
 
     switch (phase_) {
+    case GameplayPhase::Loading: {
+        SetMouseCursor(MOUSE_CURSOR_DEFAULT);
+        displayProgress_ += (loadingTarget_ - displayProgress_) * std::min(1.0f, deltaTime * 9.0f);
+
+        if (loadingFrameDelay_ > 0) {
+            --loadingFrameDelay_;
+            break;
+        }
+
+        switch (loadingStep_) {
+        case 0:
+            loadingStep_ = 1;
+            loadingFrameDelay_ = 1;
+            break;
+        case 1:
+            mainMenu_.load();
+            loadingStep_ = 2;
+            loadingTarget_ = 0.34f;
+            loadingStatus_ = "Loading defensive towers & HUD icons...";
+            loadingFrameDelay_ = 1;
+            break;
+        case 2:
+            assets_.loadTowersAndHud();
+            loadingStep_ = 3;
+            loadingTarget_ = 0.62f;
+            loadingStatus_ = "Loading animated enemy sprite sheets...";
+            loadingFrameDelay_ = 1;
+            break;
+        case 3:
+            assets_.loadEnemySprites();
+            loadingStep_ = 4;
+            loadingTarget_ = 0.84f;
+            loadingStatus_ = "Synthesizing procedural SFX & campus music...";
+            loadingFrameDelay_ = 1;
+            break;
+        case 4:
+            audio_.init();
+            audio_.setMusicTrack(game::audio::MusicTrack::MainMenu);
+            loadingStep_ = 5;
+            loadingTarget_ = 1.0f;
+            loadingStatus_ = "Ready! Entering NUCES-FAST Campus...";
+            loadingHoldTimer_ = 0.65f;
+            break;
+        default:
+            loadingHoldTimer_ -= deltaTime;
+            if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                loadingHoldTimer_ = 0.0f;
+            }
+            if (loadingHoldTimer_ <= 0.0f) {
+                phase_ = GameplayPhase::MainMenu;
+            }
+            break;
+        }
+        break;
+    }
     case GameplayPhase::MainMenu: {
         const game::ui::MainMenuAction action = mainMenu_.update(deltaTime, virtualMouse);
         if (mainMenu_.consumeHoverSoundTrigger()) {
@@ -644,7 +703,89 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
     }
 }
 
+void GameState::renderLoadingScreen() const {
+    const Font& font = assets_.getPixelFont();
+
+    // Dark tactical campus backdrop
+    DrawRectangleGradientV(0, 0, game::ui::Viewport::kWidth, game::ui::Viewport::kHeight, {12, 18, 28, 255}, {20, 30, 44, 255});
+
+    // Subtle animated blueprint grid lines
+    for (int gx = 0; gx < game::ui::Viewport::kWidth; gx += 96) {
+        DrawLine(gx, 0, gx, game::ui::Viewport::kHeight, {45, 170, 226, 18});
+    }
+    for (int gy = 0; gy < game::ui::Viewport::kHeight; gy += 96) {
+        DrawLine(0, gy, game::ui::Viewport::kWidth, gy, {45, 170, 226, 18});
+    }
+
+    // Animated Prim's-style decorative network ring in the background
+    const float pulse = 0.5f + 0.5f * std::sin(elapsedTime_ * 3.0f);
+    DrawCircleLines(960, 430, 260.0f + 10.0f * pulse, {45, 170, 226, 35});
+    DrawCircleLines(960, 430, 320.0f - 8.0f * pulse, {255, 209, 59, 28});
+
+    // Title Banner
+    const char* title = "FAST DEFENSE";
+    const Vector2 tSize = MeasureTextEx(font, title, 86.0f, 3.0f);
+    const Vector2 tPos{960.0f - tSize.x * 0.5f, 305.0f};
+    DrawTextEx(font, title, {tPos.x + 4.0f, tPos.y + 4.0f}, 86.0f, 3.0f, {8, 12, 18, 220});
+    DrawTextEx(font, title, tPos, 86.0f, 3.0f, {255, 209, 59, 255});
+
+    const char* sub = "NUCES-FAST KARACHI CAMPUS   |   CS2001 DATA STRUCTURES";
+    const Vector2 sSize = MeasureTextEx(font, sub, 24.0f, 1.5f);
+    DrawTextEx(font, sub, {960.0f - sSize.x * 0.5f, 405.0f}, 24.0f, 1.5f, {135, 215, 250, 245});
+
+    // Sleek Progress Bar Container
+    const Rectangle barOuter{460.0f, 515.0f, 1000.0f, 38.0f};
+    DrawRectangleRounded({barOuter.x + 3.0f, barOuter.y + 5.0f, barOuter.width, barOuter.height}, 0.30f, 8, {6, 10, 14, 190});
+    DrawRectangleRounded(barOuter, 0.30f, 8, {18, 25, 38, 245});
+
+    const float clamped = std::clamp(displayProgress_, 0.0f, 1.0f);
+    const float fillW = (barOuter.width - 10.0f) * clamped;
+    if (fillW > 2.0f) {
+        const Rectangle barFill{barOuter.x + 5.0f, barOuter.y + 5.0f, fillW, barOuter.height - 10.0f};
+        DrawRectangleRounded(barFill, 0.25f, 6, {45, 170, 226, 255});
+        DrawRectangleRounded({barFill.x, barFill.y, fillW, (barFill.height) * 0.45f}, 0.25f, 6, {255, 216, 85, 145});
+
+        // Subtle animated sheen sweep
+        const float sheenX = barFill.x + std::fmod(elapsedTime_ * 420.0f, std::max(40.0f, fillW));
+        const float sheenW = std::min(36.0f, (barFill.x + fillW) - sheenX);
+        if (sheenW > 2.0f) {
+            DrawRectangle(static_cast<int>(sheenX), static_cast<int>(barFill.y + 2.0f), static_cast<int>(sheenW), static_cast<int>(barFill.height - 4.0f), {255, 255, 255, 85});
+        }
+    }
+    DrawRectangleRoundedLinesEx(barOuter, 0.30f, 8, 2.5f, {225, 185, 75, 245});
+
+    // Status message + percentage
+    DrawTextEx(font, loadingStatus_, {barOuter.x + 4.0f, barOuter.y + 54.0f}, 22.0f, 1.2f, {225, 235, 248, 240});
+    char pctBuf[16];
+    std::snprintf(pctBuf, sizeof(pctBuf), "%d%%", static_cast<int>(clamped * 100.0f + 0.5f));
+    const Vector2 pctSize = MeasureTextEx(font, pctBuf, 22.0f, 1.2f);
+    DrawTextEx(font, pctBuf, {barOuter.x + barOuter.width - pctSize.x - 4.0f, barOuter.y + 54.0f}, 22.0f, 1.2f, {255, 218, 95, 255});
+
+    // Tactical Tip Card
+    static constexpr const char* kTips[3] = {
+        "TIP: Click any placed tower mid-wave to switch SMART / FIRST / LAST / STRONG Priority Queue targeting.",
+        "TIP: Chain towers along the path to shrink Prim's MST wire cost, or claim golden Special Plates (+$60).",
+        "TIP: Ice Towers raise graph edge costs inside their oval range, steering bots onto un-iced lanes via Dijkstra."
+    };
+    const int tipIdx = static_cast<int>(elapsedTime_ / 1.8f) % 3;
+    const Rectangle tipBox{340.0f, 700.0f, 1240.0f, 58.0f};
+    DrawRectangleRounded(tipBox, 0.22f, 8, {20, 28, 42, 225});
+    DrawRectangleRoundedLinesEx(tipBox, 0.22f, 8, 1.8f, {70, 195, 245, 165});
+    const Vector2 tipSize = MeasureTextEx(font, kTips[tipIdx], 18.0f, 1.0f);
+    DrawTextEx(font, kTips[tipIdx], {960.0f - tipSize.x * 0.5f, tipBox.y + 19.0f}, 18.0f, 1.0f, {195, 235, 255, 240});
+
+    // Smooth fade-out right before revealing Main Menu
+    if (loadingStep_ >= 5 && loadingHoldTimer_ < 0.22f) {
+        const float fade = std::clamp(1.0f - (loadingHoldTimer_ / 0.22f), 0.0f, 1.0f);
+        DrawRectangle(0, 0, game::ui::Viewport::kWidth, game::ui::Viewport::kHeight, {0, 0, 0, static_cast<unsigned char>(fade * 220.0f)});
+    }
+}
+
 void GameState::render() const {
+    if (phase_ == GameplayPhase::Loading) {
+        renderLoadingScreen();
+        return;
+    }
     if (phase_ == GameplayPhase::MainMenu) {
         mainMenu_.render();
         return;

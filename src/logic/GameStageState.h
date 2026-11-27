@@ -6,6 +6,7 @@ namespace game::logic {
  * @brief Top-level Finite State Machine phases for the 2-stage FAST Defense campaign.
  */
 enum class GameplayPhase {
+    Loading,
     MainMenu,
     About,
     Stage1Gate,

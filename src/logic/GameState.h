@@ -78,12 +78,20 @@ private:
     void updateProjectiles(float deltaTime);
     void updateEnemies(float deltaTime);
     void updateVisualEffects(float deltaTime);
+    void renderLoadingScreen() const;
     game::ui::HudViewState buildHudViewState() const;
 
     bool running_{true};
     bool paused_{false};
     float elapsedTime_{0.0f};
-    GameplayPhase phase_{GameplayPhase::MainMenu};
+    GameplayPhase phase_{GameplayPhase::Loading};
+
+    int loadingStep_{0};
+    int loadingFrameDelay_{2};
+    float loadingTarget_{0.08f};
+    float displayProgress_{0.04f};
+    float loadingHoldTimer_{0.0f};
+    const char* loadingStatus_{"Loading menu interface & campus art..."};
 
     game::ui::MainMenu mainMenu_;
     game::ui::GameAssets assets_;
