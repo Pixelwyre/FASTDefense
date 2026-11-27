@@ -45,6 +45,13 @@ public:
     MainMenuAction update(float deltaTime, Vector2 virtualMouse);
 
     /**
+     * @brief Evaluates hover feedback, clickable URL pills, and ESC return on the About screen.
+     * @param virtualMouse Cursor position in 1920x1080 virtual coordinates.
+     * @return true if the player pressed ESC to return to the Main Menu.
+     */
+    bool updateAbout(Vector2 virtualMouse);
+
+    /**
      * @brief Draws the Main Menu background and interactive START, ABOUT, and QUIT layers.
      */
     void render() const;
@@ -85,6 +92,7 @@ private:
     bool aboutHovered_{false};
     bool quitHovered_{false};
     float quitScale_{1.0f};
+    int hoveredAboutLink_{-1};
 };
 
 } // namespace game::ui

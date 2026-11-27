@@ -31,7 +31,7 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
         break;
     }
     case Screen::About: {
-        if (IsKeyPressed(KEY_ESCAPE)) {
+        if (mainMenu_.updateAbout(virtualMouse)) {
             currentScreen_ = Screen::MainMenu;
         }
         break;
