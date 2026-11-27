@@ -5,6 +5,10 @@
 #include "logic/entities/Enemy.h"
 #include "logic/systems/GridMap.h"
 
+namespace game::ui {
+class GameAssets;
+}
+
 namespace game::systems {
 
 /**
@@ -39,10 +43,12 @@ public:
      * @brief Advances wave spawn timers and pushes newly spawned enemies into @p activeEnemies.
      * @param deltaTime Elapsed frame time in seconds.
      * @param grid Stage navigation map used to resolve spawn positions and initial paths.
+     * @param assets Sprite atlas providing 4-frame enemy sprite sets.
      * @param activeEnemies DoublyLinkedList holding live enemies in the stage.
      */
     void update(float deltaTime,
                 const GridMap& grid,
+                const game::ui::GameAssets& assets,
                 dsa::DoublyLinkedList<game::entities::Enemy*>& activeEnemies);
 
     /**
@@ -68,6 +74,7 @@ private:
     dsa::Queue<EnemySpawnInfo> spawnQueue_{};
     unsigned int currentWave_{0};
     unsigned int totalWaves_{0};
+    unsigned int initialQueueCount_{0};
     float spawnTimer_{0.0f};
 };
 

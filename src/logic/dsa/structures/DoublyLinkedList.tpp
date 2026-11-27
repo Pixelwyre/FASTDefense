@@ -7,6 +7,11 @@ namespace dsa {
 
 template <typename T>
 DoublyLinkedList<T>::~DoublyLinkedList() {
+    clear();
+}
+
+template <typename T>
+void DoublyLinkedList<T>::clear() {
     while (head) {
         Node* next = head->next;
         delete head;
@@ -14,6 +19,25 @@ DoublyLinkedList<T>::~DoublyLinkedList() {
     }
     tail = nullptr;
     size = 0;
+}
+
+template <typename T>
+typename DoublyLinkedList<T>::Node* DoublyLinkedList<T>::removeNode(Node* node) {
+    if (!node) return nullptr;
+    Node* nextNode = node->next;
+    if (node->prev) {
+        node->prev->next = node->next;
+    } else {
+        head = node->next;
+    }
+    if (node->next) {
+        node->next->prev = node->prev;
+    } else {
+        tail = node->prev;
+    }
+    delete node;
+    --size;
+    return nextNode;
 }
 
 template <typename T>

@@ -166,6 +166,15 @@ public:
      * @complexity O(1) time and space.
      */
     bool empty() const { return vertices.empty(); }
+
+    /**
+     * @brief Removes all vertices and adjacency lists from the graph.
+     * @complexity O(V) time, O(1) auxiliary space.
+     */
+    void clear() {
+        adj.clear();
+        vertices.clear();
+    }
 };
 
 } // namespace dsa

@@ -137,6 +137,12 @@ public:
     void pop_back();
 
     /**
+     * @brief Resets logical element count to zero while keeping allocated capacity.
+     * @complexity O(1) time and space.
+     */
+    void clear();
+
+    /**
      * @brief Returns the number of elements currently stored.
      * @return Current element count.
      * @complexity O(1) time and space.

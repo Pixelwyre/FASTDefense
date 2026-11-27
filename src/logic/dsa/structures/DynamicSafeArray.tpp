@@ -121,6 +121,11 @@ void DynamicSafeArray<T>::pop_back() {
 }
 
 template <typename T>
+void DynamicSafeArray<T>::clear() {
+    size = 0;
+}
+
+template <typename T>
 unsigned int DynamicSafeArray<T>::getSize() const {
     return size;
 }

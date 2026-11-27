@@ -18,7 +18,9 @@ enum class HudAction {
     SelectArtilleryTower,
     UndoPlacement,
     SkipIntermission,
-    TogglePause
+    TogglePause,
+    RestartGame,
+    ReturnToMenu
 };
 
 /**
@@ -34,6 +36,8 @@ struct HudViewState {
     game::entities::TowerType selectedTower{game::entities::TowerType::Normal};
     bool canUndo{false};
     bool paused{false};
+    bool showInsufficientGold{false};
+    Vector2 hoveredPadPos{0.0f, 0.0f};
     game::systems::WireCostPreview hoveredPadPreview{};
 };
 
@@ -60,6 +64,11 @@ public:
      * @param font Pixel font used for HUD counters and labels.
      */
     void render(const HudViewState& state, const Texture2D& pauseIcon, const Font& font) const;
+
+    /**
+     * @brief Returns true if @p virtualMouse lies over an interactive HUD bar so map clicks don't fire behind UI.
+     */
+    bool isMouseOverHud(Vector2 virtualMouse, const HudViewState& state) const;
 
 private:
     int hoveredButtonIndex_{-1};

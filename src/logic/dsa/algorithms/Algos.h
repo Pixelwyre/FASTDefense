@@ -61,6 +61,65 @@ void bfs(unsigned int start, const Graph<T>& adj) {
 // via parent tracking and bfsHasPath(graph, start, goal) returning bool for barricade checks.
 
 /**
+ * @brief Computes an unweighted shortest path from @p start to @p goal avoiding @p blocked vertices.
+ * @tparam T Vertex payload type stored in @p adj.
+ * @param adj Navigation graph.
+ * @param blocked Boolean mask of impassable vertex IDs.
+ * @param start Source vertex ID.
+ * @param goal Target vertex ID.
+ * @return Ordered vertex IDs from @p start to @p goal, or an empty array if unreachable.
+ * @complexity O(V + E) time, O(V) auxiliary space.
+ */
+template <typename T>
+DynamicSafeArray<unsigned int> bfsShortestPath(const Graph<T>& adj,
+                                               const DynamicSafeArray<bool>& blocked,
+                                               unsigned int start,
+                                               unsigned int goal) {
+    DynamicSafeArray<unsigned int> path;
+    unsigned int n = adj.getVertexCount();
+    if (start >= n || goal >= n || blocked.getSize() < n) return path;
+    if (blocked[start] || blocked[goal]) return path;
+
+    DynamicSafeArray<bool> visited(n, false);
+    DynamicSafeArray<int> parent(n, -1);
+    Queue<unsigned int> q;
+
+    visited[start] = true;
+    q.enqueue(start);
+
+    bool found = false;
+    while (!q.empty()) {
+        unsigned int u = q.front();
+        q.dequeue();
+        if (u == goal) {
+            found = true;
+            break;
+        }
+        for (const auto& edge : adj.getNeighbors(u)) {
+            if (!blocked[edge.to] && !visited[edge.to]) {
+                visited[edge.to] = true;
+                parent[edge.to] = static_cast<int>(u);
+                q.enqueue(edge.to);
+            }
+        }
+    }
+
+    if (!found) return path;
+
+    Stack<unsigned int> rev;
+    int curr = static_cast<int>(goal);
+    while (curr != -1) {
+        rev.push(static_cast<unsigned int>(curr));
+        curr = parent[static_cast<unsigned int>(curr)];
+    }
+    while (!rev.empty()) {
+        path.push_back(rev.top());
+        rev.pop();
+    }
+    return path;
+}
+
+/**
  * @brief Computes shortest-path distances from @p start to all vertices using Dijkstra's algorithm.
  * @tparam T Vertex payload type stored in @p adj.
  * @param start Zero-based source vertex ID.
@@ -94,6 +153,65 @@ void dijkstra(unsigned int start, const Graph<T>& adj) {
 
 // TODO(gameplay): Add dijkstraShortestPath(graph, start, goal) returning DynamicSafeArray<unsigned int>
 // via parent tracking for weighted enemy routing across grass and Ice Tower slow zones.
+
+/**
+ * @brief Computes the minimum-cost weighted path from @p start to @p goal avoiding @p blocked vertices.
+ * @tparam T Vertex payload type stored in @p adj.
+ * @param adj Weighted navigation graph.
+ * @param blocked Boolean mask of impassable vertex IDs.
+ * @param start Source vertex ID.
+ * @param goal Target vertex ID.
+ * @return Ordered vertex IDs from @p start to @p goal, or an empty array if unreachable.
+ * @complexity O((V + E) log V) time, O(V + E) auxiliary space.
+ */
+template <typename T>
+DynamicSafeArray<unsigned int> dijkstraShortestPath(const Graph<T>& adj,
+                                                    const DynamicSafeArray<bool>& blocked,
+                                                    unsigned int start,
+                                                    unsigned int goal) {
+    DynamicSafeArray<unsigned int> path;
+    unsigned int n = adj.getVertexCount();
+    if (start >= n || goal >= n || blocked.getSize() < n) return path;
+    if (blocked[start] || blocked[goal]) return path;
+
+    const float inf = std::numeric_limits<float>::infinity();
+    DynamicSafeArray<float> dist(n, inf);
+    DynamicSafeArray<int> parent(n, -1);
+    PriorityQueue<HeapNode, true> pq;
+
+    dist[start] = 0.0f;
+    pq.push(HeapNode{0.0f, start});
+
+    while (!pq.empty()) {
+        HeapNode curr = pq.pop();
+        if (curr.dist > dist[curr.vertex]) continue;
+        if (curr.vertex == goal) break;
+
+        for (const auto& edge : adj.getNeighbors(curr.vertex)) {
+            if (blocked[edge.to]) continue;
+            float nextDist = dist[curr.vertex] + edge.weight;
+            if (nextDist < dist[edge.to]) {
+                dist[edge.to] = nextDist;
+                parent[edge.to] = static_cast<int>(curr.vertex);
+                pq.push(HeapNode{nextDist, edge.to});
+            }
+        }
+    }
+
+    if (dist[goal] == inf) return path;
+
+    Stack<unsigned int> rev;
+    int curr = static_cast<int>(goal);
+    while (curr != -1) {
+        rev.push(static_cast<unsigned int>(curr));
+        curr = parent[static_cast<unsigned int>(curr)];
+    }
+    while (!rev.empty()) {
+        path.push_back(rev.top());
+        rev.pop();
+    }
+    return path;
+}
 
 /**
  * @brief Computes the total edge weight of the Minimum Spanning Tree starting at vertex 0 using Prim's algorithm.
@@ -137,6 +255,67 @@ float primMST(const Graph<T>& adj) {
 
 // TODO(gameplay): Add primMSTEdges(adj, root) returning DynamicSafeArray<MSTEdge> (from, to, weight)
 // so PowerGrid can render live MST cables from the generator (vertex 0) to placed towers.
+
+/**
+ * @brief Directed tree edge selected by Prim's Minimum Spanning Tree algorithm.
+ */
+struct MSTEdge {
+    unsigned int from{0};
+    unsigned int to{0};
+    float weight{0.0f};
+};
+
+namespace detail {
+
+struct PrimEdgeCandidate {
+    float weight;
+    unsigned int vertex;
+    unsigned int parent;
+    bool hasParent;
+
+    bool operator<(const PrimEdgeCandidate& other) const {
+        return weight < other.weight;
+    }
+};
+
+} // namespace detail
+
+/**
+ * @brief Builds the Minimum Spanning Tree edge list rooted at @p root using Prim's algorithm.
+ * @tparam T Vertex payload type stored in @p adj.
+ * @param adj Connected undirected weighted graph.
+ * @param root Root vertex ID (0 for the stage's Power Generator).
+ * @return Selected MST edges linking powered towers without cycles.
+ * @complexity O((V + E) log V) time, O(V + E) auxiliary space.
+ */
+template <typename T>
+DynamicSafeArray<MSTEdge> primMSTEdges(const Graph<T>& adj, unsigned int root = 0) {
+    DynamicSafeArray<MSTEdge> edges;
+    unsigned int n = adj.getVertexCount();
+    if (n == 0 || root >= n) return edges;
+
+    DynamicSafeArray<bool> inTree(n, false);
+    PriorityQueue<detail::PrimEdgeCandidate, true> pq;
+    pq.push(detail::PrimEdgeCandidate{0.0f, root, 0, false});
+
+    while (!pq.empty()) {
+        detail::PrimEdgeCandidate curr = pq.pop();
+        if (inTree[curr.vertex]) continue;
+        inTree[curr.vertex] = true;
+
+        if (curr.hasParent) {
+            edges.push_back(MSTEdge{curr.parent, curr.vertex, curr.weight});
+        }
+
+        for (const auto& edge : adj.getNeighbors(curr.vertex)) {
+            if (!inTree[edge.to]) {
+                pq.push(detail::PrimEdgeCandidate{edge.weight, edge.to, curr.vertex, true});
+            }
+        }
+    }
+
+    return edges;
+}
 
 /**
  * @brief Checks whether an unblocked path exists from @p start to @p goal using BFS.

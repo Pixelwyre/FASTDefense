@@ -3,11 +3,15 @@
 namespace dsa {
 
 /**
- * @brief Heap-allocated doubly linked list supporting O(1) insertions and deletions at both ends.
+ * @brief Heap-allocated doubly linked list supporting O(1) insertions and deletions at both ends and mid-list via Node*.
  * @tparam T Element type stored in each node.
  */
 template <typename T>
 class DoublyLinkedList {
+public:
+    /**
+     * @brief Intrusive-friendly doubly-linked node holding payload and neighbor links.
+     */
     struct Node {
         T data;
         Node* prev;
@@ -15,6 +19,7 @@ class DoublyLinkedList {
         Node(const T& d, Node* p = nullptr, Node* n = nullptr) : data(d), prev(p), next(n) {}
     };
 
+private:
     Node* head;
     Node* tail;
     unsigned int size;
@@ -61,6 +66,27 @@ public:
      * @complexity O(1) time and space.
      */
     void pop_back();
+
+    /**
+     * @brief Unlinks and deletes @p node in O(1) without array shifting, returning its successor.
+     * @param node Valid node belonging to this list (nullptr safely returns nullptr).
+     * @return Pointer to the node that followed @p node, or nullptr.
+     * @complexity O(1) time and space.
+     */
+    Node* removeNode(Node* node);
+
+    /**
+     * @brief Deallocates every node in the list and resets size to zero.
+     * @complexity O(N) time, O(1) auxiliary space.
+     */
+    void clear();
+
+    /**
+     * @brief Returns a pointer to the first node for O(N) forward traversal.
+     * @return Head node pointer, or nullptr if empty.
+     * @complexity O(1) time and space.
+     */
+    Node* getHead() const { return head; }
 
     /**
      * @brief Returns a mutable reference to the element at @p index, traversing from the closer end.

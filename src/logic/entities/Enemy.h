@@ -3,6 +3,10 @@
 #include "logic/dsa/structures/DynamicSafeArray.h"
 #include "logic/entities/Entity.h"
 
+namespace game::ui {
+struct EnemySpriteSet;
+}
+
 namespace game::entities {
 
 /**
@@ -57,41 +61,37 @@ public:
 
     ~Enemy() override = default;
 
-    /**
-     * @brief Updates movement along the assigned waypoint path, debuff timers, and animation state.
-     * @param deltaTime Elapsed frame time in seconds.
-     */
-    void update(float deltaTime) override = 0;
-
-    /**
-     * @brief Renders the active enemy frame and health/status indicator.
-     */
-    void render() const override = 0;
+    void update(float deltaTime) override;
+    void render() const override;
 
     /**
      * @brief Applies incoming damage and marks the enemy inactive if HP reaches zero.
      * @param amount Positive damage value.
      */
-    virtual void takeDamage(float amount) = 0;
+    virtual void takeDamage(float amount);
 
     /**
      * @brief Applies a movement slow multiplier (from Ice Tower) for @p duration seconds.
      * @param slowFactor Speed multiplier in (0, 1].
      * @param duration Slow duration in seconds.
      */
-    virtual void applySlow(float slowFactor, float duration) = 0;
+    virtual void applySlow(float slowFactor, float duration);
 
     /**
      * @brief Stuns the enemy in place (from Tesla Tower) for @p duration seconds.
      * @param duration Stun duration in seconds (1.0s - 1.5s).
      */
-    virtual void applyStun(float duration) = 0;
+    virtual void applyStun(float duration);
 
     /**
-     * @brief Assigns a computed graph waypoint sequence for the enemy to traverse.
+     * @brief Assigns a computed graph waypoint sequence and matching world positions.
      * @param path Ordered array of navigation vertex IDs from current node to objective.
+     * @param waypoints World coordinates in 1920x1080 space matching @p path.
      */
-    virtual void setPath(dsa::DynamicSafeArray<unsigned int>&& path) = 0;
+    virtual void setPath(dsa::DynamicSafeArray<unsigned int>&& path,
+                         dsa::DynamicSafeArray<Vector2>&& waypoints);
+
+    void setSpriteSet(const game::ui::EnemySpriteSet* sprites) { spriteSet_ = sprites; }
 
     EnemyType getType() const { return type_; }
     float getHp() const { return hp_; }
@@ -104,8 +104,11 @@ public:
     bool isStunned() const { return stunTimer_ > 0.0f; }
     bool isSlowed() const { return slowTimer_ > 0.0f; }
     EnemyAnimState getAnimState() const { return animState_; }
+    unsigned int getCurrentWaypointVertex() const;
 
 protected:
+    void recomputeRemainingDistance();
+
     EnemyType type_;
     float maxHp_{100.0f};
     float hp_{100.0f};
@@ -118,12 +121,16 @@ protected:
     float stunTimer_{0.0f};
 
     dsa::DynamicSafeArray<unsigned int> path_{};
+    dsa::DynamicSafeArray<Vector2> waypoints_{};
     unsigned int pathIndex_{0};
     float distanceToGoal_{0.0f};
     bool reachedGoal_{false};
+    bool facingLeft_{false};
 
+    const game::ui::EnemySpriteSet* spriteSet_{nullptr};
     EnemyAnimState animState_{EnemyAnimState::Run};
     float animTimer_{0.0f};
+    float hitFlashTimer_{0.0f};
 };
 
 /**
@@ -132,14 +139,7 @@ protected:
 class NormalEnemy : public Enemy {
 public:
     explicit NormalEnemy(Vector2 spawnPos)
-        : Enemy(EnemyType::Normal, spawnPos, 120.0f, 85.0f, 15, 1, 96.0f, 104.0f) {}
-
-    void update(float deltaTime) override;
-    void render() const override;
-    void takeDamage(float amount) override;
-    void applySlow(float slowFactor, float duration) override;
-    void applyStun(float duration) override;
-    void setPath(dsa::DynamicSafeArray<unsigned int>&& path) override;
+        : Enemy(EnemyType::Normal, spawnPos, 115.0f, 92.0f, 20, 1, 86.0f, 94.0f) {}
 };
 
 /**
@@ -148,14 +148,7 @@ public:
 class StriderEnemy : public Enemy {
 public:
     explicit StriderEnemy(Vector2 spawnPos)
-        : Enemy(EnemyType::Strider, spawnPos, 70.0f, 145.0f, 12, 1, 92.0f, 110.0f) {}
-
-    void update(float deltaTime) override;
-    void render() const override;
-    void takeDamage(float amount) override;
-    void applySlow(float slowFactor, float duration) override;
-    void applyStun(float duration) override;
-    void setPath(dsa::DynamicSafeArray<unsigned int>&& path) override;
+        : Enemy(EnemyType::Strider, spawnPos, 68.0f, 155.0f, 15, 1, 82.0f, 98.0f) {}
 };
 
 /**
@@ -164,14 +157,7 @@ public:
 class JuggernautEnemy : public Enemy {
 public:
     explicit JuggernautEnemy(Vector2 spawnPos)
-        : Enemy(EnemyType::Juggernaut, spawnPos, 420.0f, 48.0f, 40, 3, 120.0f, 126.0f) {}
-
-    void update(float deltaTime) override;
-    void render() const override;
-    void takeDamage(float amount) override;
-    void applySlow(float slowFactor, float duration) override;
-    void applyStun(float duration) override;
-    void setPath(dsa::DynamicSafeArray<unsigned int>&& path) override;
+        : Enemy(EnemyType::Juggernaut, spawnPos, 430.0f, 52.0f, 45, 3, 110.0f, 116.0f) {}
 };
 
 } // namespace game::entities

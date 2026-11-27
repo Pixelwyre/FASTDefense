@@ -28,18 +28,27 @@ add_executable(FASTDefense
     src/ui/MainMenu.cpp
     src/ui/Viewport.h
     src/ui/GameAssets.h
+    src/ui/GameAssets.cpp
     src/ui/Hud.h
+    src/ui/Hud.cpp
     src/logic/GameState.h
     src/logic/GameState.cpp
     src/logic/GameStageState.h
     src/logic/entities/Entity.h
     src/logic/entities/Enemy.h
+    src/logic/entities/Enemy.cpp
     src/logic/entities/Projectile.h
+    src/logic/entities/Projectile.cpp
     src/logic/entities/Tower.h
+    src/logic/entities/Tower.cpp
     src/logic/systems/GridMap.h
+    src/logic/systems/GridMap.cpp
     src/logic/systems/PowerGrid.h
+    src/logic/systems/PowerGrid.cpp
     src/logic/systems/WaveManager.h
+    src/logic/systems/WaveManager.cpp
     src/logic/systems/UndoManager.h
+    src/logic/systems/UndoManager.cpp
     src/logic/dsa/structures/DynamicSafeArray.h
     src/logic/dsa/structures/DynamicSafeArray.tpp
     src/logic/dsa/structures/DoublyLinkedList.h

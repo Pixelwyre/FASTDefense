@@ -1,0 +1,387 @@
+================================================================================
+FAST DEFENSE — CUSTOM DATA STRUCTURES & ALGORITHMS (DSA) IMPLEMENTATION GUIDE
+================================================================================
+Course: CS2001 — Data Structures (Section BCS-3A, Group 21)
+Institution: NUCES-FAST, Karachi Campus
+Constraint: 100% STL-Free Custom Implementations (Zero std::vector, std::list,
+            std::queue, std::stack, std::priority_queue, std::map, or std::set)
+
+--------------------------------------------------------------------------------
+EXECUTIVE OVERVIEW
+--------------------------------------------------------------------------------
+Every gameplay system in FAST Defense runs strictly on six custom-built templated
+data structures inside namespace `dsa` (src/logic/dsa/structures/) and five
+custom algorithms inside namespace `dsa::algorithms` (src/logic/dsa/algorithms/).
+Rather than forcing structures into artificial console demos, each structure
+solves a concrete real-time game engineering problem at 60 frames per second.
+
+================================================================================
+PART 1 — CUSTOM DATA STRUCTURES (WHERE & WHY EACH IS USED)
+================================================================================
+
+1. DYNAMIC SAFE ARRAY — dsa::DynamicSafeArray<T>
+   Files: src/logic/dsa/structures/DynamicSafeArray.h, DynamicSafeArray.tpp
+
+   What it is:
+   A contiguous, dynamically resized array built with raw `new T[]` / `delete[]`
+   pointers. Unlike a raw C-style array, it automatically doubles its capacity
+   when full, checks every index access against `size` (throwing
+   `std::out_of_range` on invalid access), and uses move semantics (with copying
+   deleted) so nested arrays never cause double-free memory corruption.
+
+   Why chosen over a Linked List here:
+   Whenever we need fast O(1) random indexing by ID or index, or cache-friendly
+   linear scans, contiguous memory beats pointer-chasing.
+
+   Exact Places Used in the Game:
+   a) src/logic/systems/GridMap.h & GridMap.cpp:
+      - `towerPads_` (DynamicSafeArray<TowerPad>): Holds the 15 build pads in
+        Stage 1 (Main Gate) and 14 pads in Stage 2 (Campus Courtyard). Looked up
+        in O(1) by padId via `getPad(padId)`.
+      - `blockedMask_` (DynamicSafeArray<bool>): Tracks which navigation vertices
+        are blocked by barricades in O(1).
+      - `spawnVertices_` and `barricadeCandidates_`: Store spawn node IDs and
+        eligible barricade nodes per stage.
+   b) src/logic/entities/Enemy.h & Enemy.cpp:
+      - `path_` (DynamicSafeArray<unsigned int>) and `waypoints_`
+        (DynamicSafeArray<Vector2>): Each spawned enemy stores its computed
+        path as an indexed array of coordinates so advancing from waypoint i to
+        i + 1 takes O(1) time.
+   c) src/logic/systems/PowerGrid.h & PowerGrid.cpp:
+      - `activeWires_` (DynamicSafeArray<PowerWire>): Stores the edges chosen by
+        Prim's MST so rendering all power lines every frame is a tight O(V) loop.
+   d) src/logic/GameState.cpp (GameState::render):
+      - `renderList` (DynamicSafeArray<RenderableEntity>): Collects all active
+        towers and enemies each frame so Merge Sort can sort them by bottom-Y.
+   e) Internal Backing Store for BinaryHeap and Graph:
+      - `BinaryHeap<T>` stores its complete binary tree inside `DynamicSafeArray`.
+      - `Graph<T>` stores both its vertex list and each vertex's neighbor edge
+        list inside `DynamicSafeArray<DynamicSafeArray<Edge>>`.
+
+   Complexity:
+   - `at()` / `operator[]`: O(1)
+   - `push_back()`: O(1) amortized (O(N) on 2x resize)
+   - `pop_back()` / `clear()`: O(1)
+
+--------------------------------------------------------------------------------
+2. DOUBLY LINKED LIST — dsa::DoublyLinkedList<T>
+   Files: src/logic/dsa/structures/DoublyLinkedList.h, DoublyLinkedList.tpp
+
+   What it is:
+   A heap-allocated chain of `Node` objects where each node holds `data`,
+   `prev`, and `next`. It supports O(1) insertion at both ends and, critically,
+   `removeNode(Node*)` which unlinks and deletes any node in the middle of the
+   list in O(1) time by rewiring its two neighbors.
+
+   Why chosen over DynamicSafeArray here (CLO-3 Justification):
+   Enemies and projectiles are constantly created and destroyed mid-frame—for
+   example, when an Artillery Tower shell explodes and kills 4 enemies in the
+   middle of a wave at once. Removing elements from the middle of a dynamic
+   array would force O(N) shifting of every element behind them. With a Doubly
+   Linked List, caching `Node* next` and calling `removeNode(node)` takes O(1)
+   pointer rewiring per kill with zero shifting and zero iterator invalidation.
+
+   Exact Places Used in the Game:
+   a) src/logic/GameState.h & GameState.cpp:
+      - `activeEnemies_` (DoublyLinkedList<Enemy*>): Holds all living enemies on
+        the current stage. Updated in `GameState::updateEnemies()`, where dead
+        enemies or goal-breaching enemies are removed in O(1) via `removeNode()`.
+      - `activeProjectiles_` (DoublyLinkedList<Projectile*>): Holds all in-flight
+        bullets, frost shards, lightning arcs, and artillery shells. Removed in
+        O(1) upon impact inside `GameState::updateProjectiles()`.
+      - `visualEffects_` (DoublyLinkedList<VisualEffect>): Holds transient AoE
+        blast rings and floating "+$Gold" popups, removed in O(1) when expired.
+      - Stage Cleanup (`GameState::cleanupActiveStageEntities()`): Traverses
+        both lists during Stage 1 -> Intermission -> Stage 2 transitions and on
+        shutdown, deleting every heap object and calling `clear()` so zero memory
+        leaks occur.
+   b) Internal Backing Store for Queue and Stack:
+      - Both `Queue<T>` and `Stack<T>` wrap `DoublyLinkedList<T>` directly.
+
+   Complexity:
+   - `push_front()` / `push_back()` / `pop_front()` / `pop_back()`: O(1)
+   - `removeNode(Node*)`: O(1)
+   - `clear()` / destructor: O(N)
+
+--------------------------------------------------------------------------------
+3. QUEUE (FIFO) — dsa::Queue<T>
+   File: src/logic/dsa/structures/Queue.h
+
+   What it is:
+   A First-In, First-Out (FIFO) container backed by `DoublyLinkedList<T>` that
+   exposes `enqueue()` (push_back), `dequeue()` (pop_front), `front()`,
+   `getSize()`, and `empty()`—all in O(1) time.
+
+   Why chosen:
+   Enemy waves must appear in the exact scripted sequence and timing designed
+   for each stage (e.g., scouts first, then mixed rushers, then Juggernaut
+   tanks). Removing from the front of a queue takes O(1), whereas popping index
+   0 from an array would take O(N).
+
+   Exact Places Used in the Game:
+   a) src/logic/systems/WaveManager.h & WaveManager.cpp:
+      - `spawnQueue_` (Queue<EnemySpawnInfo>): `loadStageWaves()` enqueues all
+        wave groups for Stage 1 (3 waves) and Stage 2 (4 waves). Every frame in
+        `WaveManager::update()`, a timer counts down against
+        `spawnQueue_.front().delayBeforeSpawn`; when ready, the entry is dequeued
+        and spawned onto its lane.
+      - `WaveManager::isStageCleared()` checks `spawnQueue_.empty() &&
+        activeEnemies_.empty()`—guarding against calling `front()` or
+        `dequeue()` on an empty queue and safely triggering the Intermission or
+        Victory transition.
+   b) src/logic/dsa/algorithms/Algos.h:
+      - Inside `bfs()`, `hasUnblockedPath()`, and `bfsShortestPath()` to explore
+        graph vertices strictly in level-by-level breadth-first order.
+
+   Complexity:
+   - `enqueue()` / `dequeue()` / `front()` / `empty()`: O(1)
+
+--------------------------------------------------------------------------------
+4. STACK (LIFO) — dsa::Stack<T>
+   File: src/logic/dsa/structures/Stack.h
+
+   What it is:
+   A Last-In, First-Out (LIFO) container backed by `DoublyLinkedList<T>` with
+   O(1) `push()`, `pop()`, `top()`, and empty-stack exception checks.
+
+   Why chosen:
+   Undoing player actions naturally follows "last built, first undone" order,
+   and reversing parent pointers during path reconstruction naturally converts
+   goal-to-start traces into start-to-goal paths.
+
+   Exact Places Used in the Game:
+   a) src/logic/systems/UndoManager.h & UndoManager.cpp:
+      - `undoStack_` (Stack<PlacementRecord>): Every time a player builds a
+        tower (`GameState::tryPlaceTowerAtPad()`), a `PlacementRecord` holding
+        the `padId`, `towerType`, `goldSpent` (base cost + MST wire surcharge),
+        and `powerNodeId` is pushed onto `undoStack_`.
+      - When the player presses `[Z]` or clicks `[Z] UNDO TOWER` (especially
+        during the 90-second Stage 2 Intermission setup), `undoLastPlacement()`
+        checks `if (undoStack_.empty()) return false;` (defensive underflow guard),
+        pops the top record, frees the pad, removes the tower from `PowerGrid`
+        (rebuilding the MST wires), and refunds the exact `goldSpent`.
+   b) src/logic/dsa/algorithms/Algos.h:
+      - Inside `bfsShortestPath()` and `dijkstraShortestPath()` to reverse the
+        parent-pointer chain from `goal` back to `start` without using STL
+        `std::reverse`.
+
+   Complexity:
+   - `push()` / `pop()` / `top()` / `empty()`: O(1)
+
+--------------------------------------------------------------------------------
+5. BINARY HEAP & PRIORITY QUEUE — dsa::BinaryHeap<T, MinHeap> & dsa::PriorityQueue<T, MinHeap>
+   Files: src/logic/dsa/structures/BinaryHeap.h, PriorityQueue.h
+
+   What it is:
+   An array-backed complete binary tree stored inside `DynamicSafeArray<T>`. A
+   compile-time `bool MinHeap` parameter lets `PriorityQueue<T, false>` act as
+   a max-heap (largest on top) and `PriorityQueue<T, true>` act as a min-heap
+   (smallest on top). Inserting calls `sift_up()` and extracting calls
+   `sift_down()`, both in O(log N) time.
+
+   Why chosen:
+   Both tower targeting and graph shortest-path/MST algorithms repeatedly need
+   the single best candidate ("closest enemy to the campus objective", "highest
+   HP enemy in range", or "lowest-cost unvisited graph node") without paying
+   O(N log N) to re-sort everything every time.
+
+   Exact Places Used in the Game:
+   a) src/logic/entities/Tower.cpp (`Tower::acquireTarget`):
+      - Every time a ready tower scans `activeEnemies_`, every living enemy
+        inside `range_` is pushed into `PriorityQueue<TargetCandidate, true>`.
+      - Normal, Ice, and Artillery towers use `TargetPriority::ClosestToGoal`
+        (key = `enemy->getDistanceToGoal()`), so the heap pops the enemy
+        furthest along the path and closest to breaching campus.
+      - Tesla Tower uses `TargetPriority::HighestHp` (key = `-enemy->getHp()`),
+        so the heap automatically locks its 1.25-second stun onto Juggernauts
+        and heavy threats first.
+   b) src/logic/dsa/algorithms/Algos.h (`dijkstra`, `dijkstraShortestPath`, `primMSTEdges`):
+      - Uses `PriorityQueue<HeapNode, true>` and `PriorityQueue<PrimEdgeCandidate, true>`
+        as the min-heap frontier for Dijkstra pathfinding and Prim's MST.
+
+   Complexity:
+   - `push()`: O(log N) amortized
+   - `pop()`: O(log N)
+   - `top()` / `empty()`: O(1)
+
+--------------------------------------------------------------------------------
+6. WEIGHTED GRAPH (ADJACENCY LIST) — dsa::Graph<T>
+   File: src/logic/dsa/structures/Graph.h
+
+   What it is:
+   An adjacency-list graph storing vertex payloads in `DynamicSafeArray<T>` and
+   per-vertex outgoing weighted edges (`struct Edge { unsigned int to; float weight; }`)
+   in `DynamicSafeArray<DynamicSafeArray<Edge>>`. Supports both directed and
+   undirected graphs, plus `setEdgeWeight(u, v, weight)` to dynamically modify
+   edge costs at runtime.
+
+   Why chosen over an Adjacency Matrix:
+   A campus navigation grid with V waypoints only connects each tile to 2–4
+   neighbors (sparse graph, E ≈ 2V). An adjacency matrix would waste O(V^2)
+   memory and slow down neighbor loops, whereas an adjacency list uses O(V + E)
+   space and inspects only actual adjacent edges.
+
+   Exact Places Used in the Game:
+   a) src/logic/systems/GridMap.h & GridMap.cpp (`navGraph_`):
+      - Models the walkable campus layout strictly on paved paths for Stage 1
+        (19 waypoints connecting left/right asphalt road spawns along the bottom
+        highway and through the curb opening up the central red-brick walkway
+        with inner-brick sub-lanes to the Main Gate) and Stage 2 (22 waypoints
+        connecting 3 breach points along the tuff-paver plaza, parallel
+        inner-plaza lanes, left paved sidewalk strip, and top-right brick
+        corridor through the arch to the CS Building stairs).
+      - Main paved walkways carry `baseWeight = 1.0f`; alternate parallel
+        inner-brick/sidewalk lanes carry `1.2f`–`1.35f`; placing an Ice Tower
+        calls `navGraph_.setEdgeWeight(u, v, 5.0f)` inside its radius so enemies
+        dynamically reroute onto un-iced lanes around slow zones.
+   b) src/logic/systems/PowerGrid.h & PowerGrid.cpp (`powerGraph_`):
+      - Models the electrical network: Vertex 0 is the stage's Power Generator,
+        and Vertices 1..k are built towers, connected with undirected edges
+        weighted by Euclidean pixel distance `sqrt(dx^2 + dy^2)`.
+
+   Complexity:
+   - `addVertex()` / `addEdge()`: O(1) amortized
+   - `getNeighbors(u)`: O(1)
+   - `setEdgeWeight(u, v, w)` / `hasEdge(u, v)`: O(deg(u))
+   - Space: O(V + E)
+
+================================================================================
+PART 2 — ALGORITHMS USED (HOW THEY WORK IN FAST DEFENSE)
+================================================================================
+
+1. BREADTH-FIRST SEARCH (BFS) — bfsShortestPath() & hasUnblockedPath()
+   Where Used: GridMap::computePathBFS() & placeBarricadesBacktrack()
+
+   How it works in-game:
+   When all paths on Stage 1 have uniform road cost (weight = 1.0f) and no Ice
+   Towers have altered edge weights yet, BFS starts at the spawn vertex, marks
+   visited tiles, and expands level-by-level using our `Queue<unsigned int>`.
+   Recording a `parent[]` array lets us trace back from the Main Gate to the
+   spawn and reverse the path with `Stack<unsigned int>`. Because every edge
+   has equal weight, the first time BFS touches the goal is guaranteed to be
+   the shortest path.
+
+   Complexity: Time O(V + E), Space O(V).
+
+--------------------------------------------------------------------------------
+2. DIJKSTRA'S SHORTEST PATH ALGORITHM — dijkstraShortestPath()
+   Where Used: GridMap::computePathDijkstra(), WaveManager::update(), GameState::rebuildSlowZonesAndReroute()
+
+   How it works in-game (BFS vs. Dijkstra Comparison for CLO-3):
+   Unlike uniform roads, our navigation graph assigns slightly higher traversal
+   costs to secondary parallel lanes (`1.2`–`1.35`) than the central spine (`1.0`).
+   Furthermore, whenever the player places an Ice Tower, `applySlowZone()` raises
+   nearby road edge weights to `5.0`. BFS ignores edge weights and would blindly
+   walk enemies straight through a slow zone. Dijkstra's algorithm uses our
+   Min-Heap `PriorityQueue` to always expand the lowest-cumulative-cost vertex
+   next (skipping stale heap entries via `if (curr.dist > dist[curr.vertex]) continue;`).
+   As a result, newly spawned and live enemies automatically weave onto parallel
+   un-iced lanes when the main walkway is heavily slowed!
+
+   Complexity: Time O((V + E) log V), Space O(V + E).
+
+--------------------------------------------------------------------------------
+3. PRIM'S MINIMUM SPANNING TREE (MST) — primMSTEdges()
+   Where Used: PowerGrid::rebuildMST() & PowerGrid::previewPlacement()
+
+   How it works in-game (CLO-4: Cyclic Graph -> Acyclic Spanning Tree):
+   In FAST Defense, towers cannot operate wirelessly—they must draw power from
+   the campus Power Generator (Vertex 0). Conceptually, every built tower and
+   the generator form a complete cyclic graph of possible cable connections
+   weighted by Euclidean distance:
+       distance(u, v) = sqrt((x_v - x_u)^2 + (y_v - y_u)^2)
+
+   Instead of running a separate expensive cable from every tower all the way
+   back to the generator, `PowerGrid::rebuildMST()` runs `primMSTEdges(powerGraph_, 0)`:
+   - Starting from Generator Vertex 0, Prim's algorithm grows a single tree
+     outward using our Min-Heap `PriorityQueue`, always picking the shortest
+     cable that connects an unpowered tower to an already-powered node.
+   - Because it only ever connects to unvisited vertices (`if (inTree[v]) continue;`),
+     cycles are impossible by construction—which is why Prim's algorithm
+     eliminates the need for a separate Disjoint Set Union (DSU) class.
+   - When hovering an empty pad, `previewPlacement()` computes the minimum
+     distance `d_min` to any existing powered node and calculates:
+         Total Cost = Base Tower Price + floor(d_min * 0.12)
+     Encouraging tactical tower chaining outward from the generator.
+
+   Complexity: Time O((V + E) log V) for MST rebuild; O(V) for live hover preview.
+   Space: O(V + E).
+
+--------------------------------------------------------------------------------
+4. RECURSIVE BACKTRACKING (RAT-IN-A-MAZE VARIANT) — placeBarricadesBacktrack()
+   Where Used: GridMap::buildStage2GraphAndPads() -> GridMap::placeBarricades(2)
+
+   How it works in-game (CLO-2):
+   At the start of Stage 2 (Campus Courtyard), the game places 2 defensive
+   campus barricades from a list of candidate road/lawn nodes. Naively blocking
+   tiles could accidentally seal off one of the 3 entry gates from the CS
+   Building stairs.
+   `placeBarricadesBacktrack()` tries placing a barricade on candidate cell `i`,
+   then calls `hasUnblockedPath()` (BFS) from *every* spawn point (`spawnGateMain`,
+   `spawnGateLeft`, `spawnArchRight`) to the CS Building stairs.
+   - In Stage 2, candidate 0 is `plazaCross` (the critical choke where the
+     top-right arch lane merges). Blocking it cuts off `spawnArchRight` and
+     `spawnGateMain`, so `hasUnblockedPath()` returns `false` and the function
+     **backtracks** (`blocked[cell] = false;`). Candidate 2 (`sideStripMid`)
+     likewise would seal `spawnGateLeft`, so it is also rolled back, leaving
+     2 safe campus barricades on the central plaza (`plaza2` and `plazaL2`)
+     while keeping `plazaR1..R3` and all 3 spawn paths open.
+
+   Complexity: Time O(b^k * (V + E)) worst-case where k is barricades placed; Space O(k + V).
+
+--------------------------------------------------------------------------------
+5. STABLE MERGE SORT (PAINTER'S ALGORITHM) — mergeSort()
+   Where Used: GameState::render()
+
+   How it works in-game:
+   Because FAST Defense uses 2.5D top-down oblique art rather than a 3D depth
+   buffer, objects higher up on screen (smaller Y) must be drawn *before* objects
+   lower down on screen (larger Y) so enemies walk naturally in front of tower
+   bases and behind tower tops. Every frame, `GameState::render()` collects all
+   towers and enemies into `DynamicSafeArray<RenderableEntity>` keyed by
+   `entity->getSortY()` (bottom-Y footprint) and runs our custom `mergeSort()`.
+   Using Merge Sort (with a single reusable scratch array) guarantees O(N log N)
+   worst-case speed and **stability**—two units at the same Y never flicker back
+   and forth across frames.
+
+   Complexity: Time O(N log N), Space O(N).
+
+================================================================================
+PART 3 — DEFENSIVE EDGE-CASE CHECKLIST (FOR VIVA)
+================================================================================
+1. Empty Queue Transition: `WaveManager::isStageCleared()` checks
+   `spawnQueue_.empty() && activeEnemies_.empty()` before advancing to
+   Intermission/Victory; `Queue::front()`/`dequeue()` guard against empty calls.
+2. Simultaneous AoE Enemy Deaths: When an Artillery shell damages multiple
+   enemies, `GameState::updateEnemies()` caches the next node via
+   `node = activeEnemies_.removeNode(node)` and clears `Projectile::target_`
+   on all in-flight projectiles before freeing the `Enemy*` pointer.
+3. Insufficient Gold (Including Wire Surcharge): `GameState::tryPlaceTowerAtPad()`
+   checks `playerGold_ < preview.totalCost`, triggers an on-screen warning banner,
+   and aborts without modifying gold or the MST.
+4. Invalid / Occupied Pad Clicks: `GridMap::getPad()` validates bounds and
+   `tryPlaceTowerAtPad()` returns early if `pad->occupied` is true.
+5. Empty Undo Stack: `UndoManager::undoLastPlacement()` checks `if (undoStack_.empty())`
+   and safely returns `false` with zero underflow.
+6. Path Blockage Prevention: `placeBarricadesBacktrack()` validates reachability
+   from every spawn point before committing any barricade.
+7. Out-of-Bounds Access: `DynamicSafeArray::at()`, `operator[]`, `DoublyLinkedList::at()`,
+   `BinaryHeap`, and `Graph` all validate indices and throw `std::out_of_range`.
+
+================================================================================
+QUICK VIVA REFERENCE SUMMARY
+================================================================================
+Structure / Algorithm | Primary File(s)              | Gameplay Role                     | Big-O
+----------------------+------------------------------+-----------------------------------+----------------
+DynamicSafeArray<T>   | DynamicSafeArray.h / .tpp    | Pads, waypoints, wires, heap, adj | O(1) index
+DoublyLinkedList<T>   | DoublyLinkedList.h / .tpp    | Live enemies, projectiles, FX     | O(1) removeNode
+Queue<T>              | Queue.h                      | WaveManager FIFO spawns + BFS     | O(1) enq/deq
+Stack<T>              | Stack.h                      | UndoManager LIFO + path reversal  | O(1) push/pop
+BinaryHeap / PQ       | BinaryHeap.h, PriorityQueue.h| Tower targeting + Dijkstra/Prim   | O(log N) push/pop
+Graph<T>              | Graph.h                      | Nav waypoints + PowerGrid MST     | O(V+E) space
+BFS                   | Algos.h -> bfsShortestPath   | Uniform-cost paved pathing        | O(V + E)
+Dijkstra              | Algos.h -> dijkstraShortest  | Grass & Ice-slow weighted routing | O((V+E) log V)
+Prim's MST            | Algos.h -> primMSTEdges      | Min-cost tower power grid (no DSU)| O((V+E) log V)
+Recursive Backtrack   | Algos.h -> placeBarricades   | Non-blocking Stage 2 barricades   | O(b^k * (V+E))
+Merge Sort            | Algos.h -> mergeSort         | Stable 2.5D Painter's Algorithm   | O(N log N)
+================================================================================
