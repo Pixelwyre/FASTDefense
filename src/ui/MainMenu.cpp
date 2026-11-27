@@ -38,6 +38,7 @@ constexpr AboutLink kAboutLinks[] = {
     {{1205.0f, 408.0f, 132.0f, 44.0f}, "GitHub", "https://github.com/MSameer0", AboutLinkStyle::GitHub},
     {{1352.0f, 408.0f, 148.0f, 44.0f}, "LinkedIn", "https://www.linkedin.com/in/muhammadsameeradnan/", AboutLinkStyle::LinkedIn},
     {{1205.0f, 486.0f, 132.0f, 44.0f}, "GitHub", "https://github.com/Rohail004", AboutLinkStyle::GitHub},
+    {{1352.0f, 486.0f, 148.0f, 44.0f}, "LinkedIn", "https://www.linkedin.com/in/rohail-arsalan-7739302a6", AboutLinkStyle::LinkedIn},
     {{1205.0f, 564.0f, 132.0f, 44.0f}, "GitHub", "https://github.com/shayanasim171", AboutLinkStyle::GitHub},
     {{1352.0f, 564.0f, 148.0f, 44.0f}, "LinkedIn", "https://www.linkedin.com/in/shayanasim10/", AboutLinkStyle::LinkedIn},
     {{640.0f, 664.0f, 640.0f, 52.0f}, "GITHUB REPO: Pixelwyre/FASTDefense", "https://github.com/Pixelwyre/FASTDefense", AboutLinkStyle::Repo},
