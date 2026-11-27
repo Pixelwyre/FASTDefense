@@ -21,6 +21,11 @@ enum class HudAction {
     SkipIntermission,
     TogglePause,
     ToggleMute,
+    SetTowerPrioritySmart,
+    SetTowerPriorityClosest,
+    SetTowerPriorityFurthest,
+    SetTowerPriorityHighestHp,
+    CloseTowerInspector,
     RestartGame,
     ReturnToMenu
 };
@@ -46,6 +51,12 @@ struct HudViewState {
     bool hoveredPadIsSpecial{false};
     int hoveredPadBonusCost{0};
     game::systems::WireCostPreview hoveredPadPreview{};
+
+    bool hasSelectedTower{false};
+    Vector2 selectedTowerPos{0.0f, 0.0f};
+    const char* selectedTowerName{nullptr};
+    bool selectedTowerIsSpecial{false};
+    game::entities::TargetPriority selectedTowerPriority{game::entities::TargetPriority::SmartRisk};
 };
 
 /**

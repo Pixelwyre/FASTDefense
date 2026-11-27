@@ -177,6 +177,29 @@ float approachAlpha(float current, float target, float deltaTime) {
     return current + (target - current) * std::min(1.0f, deltaTime * speed);
 }
 
+Rectangle computeTowerInspectorRect(Vector2 towerPos) {
+    constexpr float kW = 368.0f;
+    constexpr float kH = 114.0f;
+    const float x = std::clamp(towerPos.x - kW * 0.5f, 20.0f, Viewport::kWidthF - kW - 20.0f);
+    float y = towerPos.y - 196.0f;
+    if (y < 74.0f) {
+        y = towerPos.y + 42.0f;
+    }
+    y = std::clamp(y, 74.0f, Viewport::kHeightF - kH - 96.0f);
+    return {x, y, kW, kH};
+}
+
+Rectangle computePriorityButtonRect(Rectangle panel, int idx) {
+    constexpr float kBtnW = 81.0f;
+    constexpr float kBtnH = 34.0f;
+    constexpr float kGap = 6.0f;
+    return {panel.x + 13.0f + static_cast<float>(idx) * (kBtnW + kGap), panel.y + 42.0f, kBtnW, kBtnH};
+}
+
+Rectangle computeInspectorCloseRect(Rectangle panel) {
+    return {panel.x + panel.width - 34.0f, panel.y + 8.0f, 26.0f, 24.0f};
+}
+
 } // namespace
 
 bool Hud::consumeHoverSoundTrigger() {
@@ -194,6 +217,10 @@ bool Hud::isMouseOverHud(Vector2 virtualMouse, const HudViewState& state) const 
     if (CheckCollisionPointRec(virtualMouse, kTopHudBounds) ||
         CheckCollisionPointRec(virtualMouse, kTopRightClusterBounds) ||
         CheckCollisionPointRec(virtualMouse, kBottomBarRect)) {
+        return true;
+    }
+    if (state.hasSelectedTower &&
+        CheckCollisionPointRec(virtualMouse, computeTowerInspectorRect(state.selectedTowerPos))) {
         return true;
     }
     if (state.phase == game::logic::GameplayPhase::IntermissionToStage2 &&
@@ -276,10 +303,26 @@ HudAction Hud::update(float deltaTime, Vector2 virtualMouse, const HudViewState&
     }
 
     // 4. Mouse hover + click checks
-    for (int i = 0; i < 4; ++i) {
-        if (CheckCollisionPointRec(virtualMouse, kTowerBtnRects[i])) {
-            hoveredButtonIndex_ = i;
-            break;
+    if (state.hasSelectedTower) {
+        const Rectangle inspector = computeTowerInspectorRect(state.selectedTowerPos);
+        if (CheckCollisionPointRec(virtualMouse, computeInspectorCloseRect(inspector))) {
+            hoveredButtonIndex_ = 24;
+        } else {
+            for (int i = 0; i < 4; ++i) {
+                if (CheckCollisionPointRec(virtualMouse, computePriorityButtonRect(inspector, i))) {
+                    hoveredButtonIndex_ = 20 + i;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (hoveredButtonIndex_ < 0) {
+        for (int i = 0; i < 4; ++i) {
+            if (CheckCollisionPointRec(virtualMouse, kTowerBtnRects[i])) {
+                hoveredButtonIndex_ = i;
+                break;
+            }
         }
     }
     if (hoveredButtonIndex_ < 0 && CheckCollisionPointRec(virtualMouse, kUndoButtonRect)) {
@@ -308,6 +351,11 @@ HudAction Hud::update(float deltaTime, Vector2 virtualMouse, const HudViewState&
         case 5: return HudAction::TogglePause;
         case 6: return HudAction::SkipIntermission;
         case 7: return HudAction::ToggleMute;
+        case 20: return HudAction::SetTowerPrioritySmart;
+        case 21: return HudAction::SetTowerPriorityClosest;
+        case 22: return HudAction::SetTowerPriorityFurthest;
+        case 23: return HudAction::SetTowerPriorityHighestHp;
+        case 24: return HudAction::CloseTowerInspector;
         default: break;
         }
     }
@@ -526,6 +574,54 @@ void Hud::render(const HudViewState& state, const GameAssets& assets) const {
                 canAfford ? Color{140, 240, 170, 255} : Color{255, 120, 110, 255}
             );
         }
+    }
+
+    // 5b. Selected placed tower Priority Queue Inspector (live mid-wave targeting mode switch)
+    if (state.hasSelectedTower && !state.paused) {
+        const Rectangle panel = computeTowerInspectorRect(state.selectedTowerPos);
+        const Color panelBorder = state.selectedTowerIsSpecial ? Color{255, 209, 59, 255} : Color{70, 195, 245, 255};
+        drawPanelBox(panel, {16, 22, 34, 246}, panelBorder, 2.4f, 1.0f);
+
+        const char* title = state.selectedTowerName ? state.selectedTowerName : "TOWER";
+        DrawTextEx(font, title, {panel.x + 14.0f, panel.y + 10.0f}, 18.0f, 1.1f, {255, 248, 225, 255});
+        if (state.selectedTowerIsSpecial) {
+            DrawTextEx(font, "SPECIAL", {panel.x + 242.0f, panel.y + 11.0f}, 16.0f, 1.0f, {255, 215, 70, 255});
+        }
+
+        const Rectangle closeRect = computeInspectorCloseRect(panel);
+        const bool closeHover = (hoveredButtonIndex_ == 24);
+        drawPanelBox(closeRect, closeHover ? Color{165, 52, 42, 255} : Color{48, 32, 34, 240}, {245, 110, 95, 255}, 1.5f, 1.0f);
+        DrawTextEx(font, "X", {closeRect.x + 8.0f, closeRect.y + 4.0f}, 15.0f, 1.0f, WHITE);
+
+        static constexpr game::entities::TargetPriority kModes[4] = {
+            game::entities::TargetPriority::SmartRisk,
+            game::entities::TargetPriority::ClosestToGoal,
+            game::entities::TargetPriority::FurthestFromGoal,
+            game::entities::TargetPriority::HighestHp
+        };
+
+        for (int i = 0; i < 4; ++i) {
+            const Rectangle btn = computePriorityButtonRect(panel, i);
+            const bool active = (state.selectedTowerPriority == kModes[i]);
+            const bool hovered = (hoveredButtonIndex_ == 20 + i);
+            const Color fill = active ? Color{38, 108, 152, 255} : (hovered ? Color{42, 52, 72, 255} : Color{26, 32, 46, 255});
+            const Color border = active ? Color{255, 215, 75, 255} : (hovered ? Color{180, 210, 235, 255} : Color{78, 92, 114, 230});
+            drawPanelBox(btn, fill, border, active ? 2.4f : 1.6f, 1.0f);
+
+            const char* lbl = game::entities::Tower::getPriorityShortName(kModes[i]);
+            const Vector2 lSize = MeasureTextEx(font, lbl, 16.0f, 1.0f);
+            DrawTextEx(
+                font,
+                lbl,
+                {btn.x + (btn.width - lSize.x) * 0.5f, btn.y + (btn.height - lSize.y) * 0.5f},
+                16.0f,
+                1.0f,
+                active ? Color{255, 245, 200, 255} : Color{215, 225, 238, 240}
+            );
+        }
+
+        const char* desc = game::entities::Tower::getPriorityDescription(state.selectedTowerPriority);
+        DrawTextEx(font, desc, {panel.x + 14.0f, panel.y + 84.0f}, 15.0f, 1.0f, {175, 225, 248, 255});
     }
 
     // 6. Insufficient gold warning banner

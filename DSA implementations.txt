@@ -191,13 +191,17 @@ PART 1 — CUSTOM DATA STRUCTURES (WHERE & WHY EACH IS USED)
    Exact Places Used in the Game:
    a) src/logic/entities/Tower.cpp (`Tower::acquireTarget`):
       - Every time a ready tower scans `activeEnemies_`, every living enemy
-        inside `range_` is pushed into `PriorityQueue<TargetCandidate, true>`.
-      - Normal, Ice, and Artillery towers use `TargetPriority::ClosestToGoal`
-        (key = `enemy->getDistanceToGoal()`), so the heap pops the enemy
-        furthest along the path and closest to breaching campus.
-      - Tesla Tower uses `TargetPriority::HighestHp` (key = `-enemy->getHp()`),
-        so the heap automatically locks its 1.25-second stun onto Juggernauts
-        and heavy threats first.
+        inside its elliptical range is pushed into our Max-Heap
+        `PriorityQueue<TargetCandidate, false>`.
+      - Players can click any placed tower mid-wave to switch its live targeting
+        mode between:
+        1. `SMART` (Point-based risk formula: `Closeness + BreachEmergency + sqrt(HP) + BreachDamage + TypeBonus`, with a surge below `320px` so a unit about to breach overrides a distant Juggernaut).
+        2. `FIRST` (Closest enemy to the campus objective).
+        3. `LAST` (Furthest enemy back along the path).
+        4. `STRONG` (Highest-HP and boss enemies first).
+      - In addition, Ice and Tesla towers assign a higher `ccTier` to un-slowed
+        or un-stunned enemies so the heap automatically spreads slow/stun debuffs
+        across oncoming waves instead of wasting hits on an already-CC'd target.
    b) src/logic/dsa/algorithms/Algos.h (`dijkstra`, `dijkstraShortestPath`, `primMSTEdges`):
       - Uses `PriorityQueue<HeapNode, true>` and `PriorityQueue<PrimEdgeCandidate, true>`
         as the min-heap frontier for Dijkstra pathfinding and Prim's MST.

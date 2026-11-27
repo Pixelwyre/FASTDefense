@@ -81,6 +81,7 @@ void GameState::startCampaign() {
     insufficientGoldTimer_ = 0.0f;
     gateDamageFlashTimer_ = 0.0f;
     hoveredPadId_ = -1;
+    selectedTowerPadId_ = -1;
     selectedTowerType_ = game::entities::TowerType::Normal;
 
     gridMap_.loadStage(game::systems::StageId::Stage1Gate);
@@ -104,6 +105,7 @@ void GameState::transitionToIntermissionStage2() {
     insufficientGoldTimer_ = 0.0f;
     gateDamageFlashTimer_ = 0.0f;
     hoveredPadId_ = -1;
+    selectedTowerPadId_ = -1;
     intermissionTimer_ = 90.0f;
 
     gridMap_.loadStage(game::systems::StageId::Stage2Campus);
@@ -223,11 +225,39 @@ void GameState::handleGameplayHudAction(game::ui::HudAction action) {
         break;
     case game::ui::HudAction::UndoPlacement:
         if (undoManager_.undoLastPlacement(gridMap_, powerGrid_, playerGold_)) {
+            if (selectedTowerPadId_ >= 0) {
+                const auto* selPad = gridMap_.getPad(selectedTowerPadId_);
+                if (!selPad || !selPad->occupied) {
+                    selectedTowerPadId_ = -1;
+                }
+            }
             audio_.playSfx(game::audio::SfxId::TowerUndo);
             rebuildSlowZonesAndReroute();
         } else {
             audio_.playSfx(game::audio::SfxId::UiError);
         }
+        break;
+    case game::ui::HudAction::SetTowerPrioritySmart:
+    case game::ui::HudAction::SetTowerPriorityClosest:
+    case game::ui::HudAction::SetTowerPriorityFurthest:
+    case game::ui::HudAction::SetTowerPriorityHighestHp: {
+        if (auto* selPad = gridMap_.getPad(selectedTowerPadId_); selPad && selPad->occupied && selPad->tower) {
+            auto mode = game::entities::TargetPriority::SmartRisk;
+            if (action == game::ui::HudAction::SetTowerPriorityClosest) {
+                mode = game::entities::TargetPriority::ClosestToGoal;
+            } else if (action == game::ui::HudAction::SetTowerPriorityFurthest) {
+                mode = game::entities::TargetPriority::FurthestFromGoal;
+            } else if (action == game::ui::HudAction::SetTowerPriorityHighestHp) {
+                mode = game::entities::TargetPriority::HighestHp;
+            }
+            selPad->tower->setPriority(mode);
+            audio_.playSfx(game::audio::SfxId::UiSelect, 1.0f, 0.05f);
+        }
+        break;
+    }
+    case game::ui::HudAction::CloseTowerInspector:
+        selectedTowerPadId_ = -1;
+        audio_.playSfx(game::audio::SfxId::MenuClick);
         break;
     case game::ui::HudAction::SkipIntermission:
         if (phase_ == GameplayPhase::IntermissionToStage2) {
@@ -257,6 +287,7 @@ void GameState::handleGameplayHudAction(game::ui::HudAction action) {
         waveManager_.clear();
         undoManager_.clear();
         paused_ = false;
+        selectedTowerPadId_ = -1;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
         phase_ = GameplayPhase::MainMenu;
         audio_.setMusicTrack(game::audio::MusicTrack::MainMenu);
@@ -450,6 +481,17 @@ game::ui::HudViewState GameState::buildHudViewState() const {
         }
     }
 
+    if (selectedTowerPadId_ >= 0) {
+        const auto* selPad = gridMap_.getPad(selectedTowerPadId_);
+        if (selPad && selPad->occupied && selPad->tower) {
+            view.hasSelectedTower = true;
+            view.selectedTowerPos = selPad->center;
+            view.selectedTowerName = selPad->tower->getName();
+            view.selectedTowerIsSpecial = selPad->isSpecial;
+            view.selectedTowerPriority = selPad->tower->getPriority();
+        }
+    }
+
     return view;
 }
 
@@ -523,8 +565,21 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
         hoveredPadId_ = overHud ? -1 : gridMap_.findHoveredPad(virtualMouse);
         SetMouseCursor(hoveredPadId_ >= 0 ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 
-        if (hoveredPadId_ >= 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            tryPlaceTowerAtPad(hoveredPadId_);
+        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+            selectedTowerPadId_ = -1;
+        } else if (!overHud && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (hoveredPadId_ >= 0) {
+                const auto* clickedPad = gridMap_.getPad(hoveredPadId_);
+                if (clickedPad && clickedPad->occupied && clickedPad->tower) {
+                    selectedTowerPadId_ = hoveredPadId_;
+                    audio_.playSfx(game::audio::SfxId::UiSelect, 0.9f, 0.04f);
+                } else {
+                    selectedTowerPadId_ = -1;
+                    tryPlaceTowerAtPad(hoveredPadId_);
+                }
+            } else {
+                selectedTowerPadId_ = -1;
+            }
         }
 
         if (phase_ == GameplayPhase::IntermissionToStage2) {
@@ -602,6 +657,18 @@ void GameState::render() const {
     // 1. Background, pads, barricades & MST power wires
     gridMap_.render(hoveredPadId_);
     powerGrid_.renderWires();
+
+    // Selected placed tower persistent range ring + pad selection glow
+    if (selectedTowerPadId_ >= 0 && !paused_) {
+        const auto* selPad = gridMap_.getPad(selectedTowerPadId_);
+        if (selPad && selPad->occupied && selPad->tower) {
+            if (selectedTowerPadId_ != hoveredPadId_) {
+                selPad->tower->renderRangeIndicator();
+            }
+            DrawCircleLines(static_cast<int>(selPad->center.x), static_cast<int>(selPad->center.y), 46.0f, {255, 220, 75, 250});
+            DrawCircleLines(static_cast<int>(selPad->center.x), static_cast<int>(selPad->center.y), 49.0f, {70, 195, 245, 220});
+        }
+    }
 
     // Hovered pad range preview + live MST candidate wire preview
     if (hoveredPadId_ >= 0 && !paused_) {

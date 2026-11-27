@@ -108,6 +108,7 @@ private:
     float insufficientGoldTimer_{0.0f};
     float gateDamageFlashTimer_{0.0f};
     int hoveredPadId_{-1};
+    int selectedTowerPadId_{-1};
     game::entities::TowerType selectedTowerType_{game::entities::TowerType::Normal};
 };
 

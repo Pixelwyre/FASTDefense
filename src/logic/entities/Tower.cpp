@@ -9,19 +9,74 @@ namespace game::entities {
 namespace {
 
 struct TargetCandidate {
-    float priorityKey;
+    int ccTier;           ///< Higher tier (1) spreads Ice slow / Tesla stun onto un-CC'd threats first.
+    float priorityScore;  ///< Higher score is prioritized at the top of the Max-Heap.
     Enemy* enemy;
 
     bool operator<(const TargetCandidate& other) const {
-        return priorityKey < other.priorityKey;
+        if (ccTier != other.ccTier) {
+            return ccTier < other.ccTier;
+        }
+        return priorityScore < other.priorityScore;
     }
 };
+
+float computeSmartRiskScore(const Enemy* enemy) {
+    const float dist = std::max(0.0f, enemy->getDistanceToGoal());
+    const float closenessScore = std::max(0.0f, 1800.0f - dist) * 0.14f;
+
+    // Gate-breach emergency surge: overrides distant Juggernauts when any enemy nears the gate
+    float breachEmergency = 0.0f;
+    if (dist < 320.0f) {
+        breachEmergency = std::pow((320.0f - dist) / 320.0f, 1.5f) * 1400.0f;
+    }
+
+    const float hpScore = std::min(260.0f, std::sqrt(std::max(1.0f, enemy->getHp())) * 7.5f);
+    const float dmgScore = static_cast<float>(enemy->getBreachDamage()) * 45.0f;
+
+    float typeBonus = 15.0f;
+    if (enemy->getType() == EnemyType::Juggernaut) {
+        typeBonus = 90.0f;
+    } else if (enemy->getType() == EnemyType::Strider) {
+        typeBonus = 35.0f;
+    }
+
+    return closenessScore + breachEmergency + hpScore + dmgScore + typeBonus;
+}
 
 Vector2 muzzlePosition(Vector2 padCenter, float towerHeight) {
     return {padCenter.x, padCenter.y - towerHeight * 0.65f};
 }
 
 } // namespace
+
+const char* Tower::getPriorityShortName(TargetPriority priority) {
+    switch (priority) {
+    case TargetPriority::SmartRisk:
+        return "SMART";
+    case TargetPriority::ClosestToGoal:
+        return "FIRST";
+    case TargetPriority::FurthestFromGoal:
+        return "LAST";
+    case TargetPriority::HighestHp:
+        return "STRONG";
+    }
+    return "SMART";
+}
+
+const char* Tower::getPriorityDescription(TargetPriority priority) {
+    switch (priority) {
+    case TargetPriority::SmartRisk:
+        return "Risk points: Gate proximity + HP + type";
+    case TargetPriority::ClosestToGoal:
+        return "Attacks enemy closest to the objective";
+    case TargetPriority::FurthestFromGoal:
+        return "Attacks enemy furthest from the objective";
+    case TargetPriority::HighestHp:
+        return "Focuses highest-HP & boss enemies";
+    }
+    return "";
+}
 
 int Tower::getBasePriceForType(TowerType type) {
     switch (type) {
@@ -104,7 +159,8 @@ Enemy* Tower::acquireTarget(const dsa::DoublyLinkedList<Enemy*>& activeEnemies) 
         return nullptr;
     }
 
-    dsa::PriorityQueue<TargetCandidate, true> pq;
+    // Max-Heap Priority Queue (MinHeap = false) extracts highest risk/priority target in O(1)
+    dsa::PriorityQueue<TargetCandidate, false> pq;
     const float rx = getRangeX();
     const float ry = getRangeY();
 
@@ -120,13 +176,33 @@ Enemy* Tower::acquireTarget(const dsa::DoublyLinkedList<Enemy*>& activeEnemies) 
             continue;
         }
 
-        float key = enemy->getDistanceToGoal();
-        if (priority_ == TargetPriority::HighestHp) {
-            key = -enemy->getHp();
-        } else if (priority_ == TargetPriority::LowestHp) {
-            key = enemy->getHp();
+        float score = 0.0f;
+        switch (priority_) {
+        case TargetPriority::SmartRisk:
+            score = computeSmartRiskScore(enemy);
+            break;
+        case TargetPriority::ClosestToGoal:
+            score = -enemy->getDistanceToGoal();
+            break;
+        case TargetPriority::FurthestFromGoal:
+            score = enemy->getDistanceToGoal();
+            break;
+        case TargetPriority::HighestHp:
+            score = enemy->getHp() * 10.0f + static_cast<float>(enemy->getBreachDamage()) * 100.0f;
+            break;
         }
-        pq.push(TargetCandidate{key, enemy});
+
+        // Smart CC spreading: prioritize un-slowed (Ice) or un-stunned (Tesla) enemies first,
+        // while never ignoring an enemy about to breach the gate (< 130px) in SmartRisk mode.
+        int ccTier = 0;
+        const bool imminentBreach = (priority_ == TargetPriority::SmartRisk && enemy->getDistanceToGoal() < 130.0f);
+        if (type_ == TowerType::Ice) {
+            ccTier = (!enemy->isSlowed() || imminentBreach) ? 1 : 0;
+        } else if (type_ == TowerType::Tesla) {
+            ccTier = (!enemy->isStunned() || imminentBreach) ? 1 : 0;
+        }
+
+        pq.push(TargetCandidate{ccTier, score, enemy});
     }
 
     return pq.empty() ? nullptr : pq.top().enemy;
