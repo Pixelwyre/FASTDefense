@@ -77,15 +77,15 @@ void GridMap::buildStage1GraphAndPads() {
     generatorPos_ = {1255.0f, 195.0f};
 
     // 15 tower build pads aligned to the stone diamond pads on map_01_campus_gate.png
-    // Farther outer-column plates ({615, 445} & {1315, 445}) are Special Plates (+$40, +35% range & speed)
+    // Farther outer-column plates ({615, 445} & {1315, 445}) are Special Plates (+$60, +35% range & speed)
     addPad({720.0f, 275.0f});
     addPad({715.0f, 375.0f});
-    addPad({615.0f, 445.0f}, true, 40, 1.35f, 1.35f);
+    addPad({615.0f, 445.0f}, true, 60, 1.35f, 1.35f);
     addPad({715.0f, 515.0f});
     addPad({715.0f, 650.0f});
 
     addPad({1205.0f, 375.0f});
-    addPad({1315.0f, 445.0f}, true, 40, 1.35f, 1.35f);
+    addPad({1315.0f, 445.0f}, true, 60, 1.35f, 1.35f);
     addPad({1205.0f, 515.0f});
     addPad({1205.0f, 650.0f});
 
