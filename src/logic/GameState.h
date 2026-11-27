@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/AudioManager.h"
 #include "logic/GameStageState.h"
 #include "logic/dsa/structures/DoublyLinkedList.h"
 #include "logic/entities/Enemy.h"
@@ -87,6 +88,7 @@ private:
     game::ui::MainMenu mainMenu_;
     game::ui::GameAssets assets_;
     game::ui::Hud hud_;
+    game::audio::AudioManager audio_;
 
     game::systems::GridMap gridMap_;
     game::systems::PowerGrid powerGrid_;
@@ -97,10 +99,14 @@ private:
     dsa::DoublyLinkedList<game::entities::Projectile*> activeProjectiles_;
     dsa::DoublyLinkedList<VisualEffect> visualEffects_;
 
-    int playerGold_{320};
+    int playerGold_{340};
     int playerLives_{20};
+    unsigned int stage1WavesSurvived_{0};
+    unsigned int stage2WavesSurvived_{0};
+    unsigned int lastObservedWave_{0};
     float intermissionTimer_{90.0f};
     float insufficientGoldTimer_{0.0f};
+    float gateDamageFlashTimer_{0.0f};
     int hoveredPadId_{-1};
     game::entities::TowerType selectedTowerType_{game::entities::TowerType::Normal};
 };

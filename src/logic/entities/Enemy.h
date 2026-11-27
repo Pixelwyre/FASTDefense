@@ -92,6 +92,22 @@ public:
                          dsa::DynamicSafeArray<Vector2>&& waypoints);
 
     void setSpriteSet(const game::ui::EnemySpriteSet* sprites) { spriteSet_ = sprites; }
+    void scaleHealth(float multiplier) {
+        if (multiplier > 0.0f) {
+            maxHp_ *= multiplier;
+            hp_ = maxHp_;
+        }
+    }
+    void scaleSpeed(float multiplier) {
+        if (multiplier > 0.0f) {
+            baseSpeed_ *= multiplier;
+        }
+    }
+    void setBreachDamage(int dmg) {
+        if (dmg > 0) {
+            breachDamage_ = dmg;
+        }
+    }
 
     EnemyType getType() const { return type_; }
     float getHp() const { return hp_; }

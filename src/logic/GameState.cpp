@@ -29,6 +29,8 @@ GameState::GameState() = default;
 void GameState::init() {
     mainMenu_.load();
     assets_.load();
+    audio_.init();
+    audio_.setMusicTrack(game::audio::MusicTrack::MainMenu);
 }
 
 void GameState::shutdown() {
@@ -37,6 +39,7 @@ void GameState::shutdown() {
     powerGrid_.clear();
     waveManager_.clear();
     undoManager_.clear();
+    audio_.unload();
     assets_.unload();
     mainMenu_.unload();
 }
@@ -69,10 +72,14 @@ void GameState::startCampaign() {
     cleanupActiveStageEntities();
     undoManager_.clear();
 
-    playerGold_ = 320;
+    playerGold_ = 340;
     playerLives_ = 20;
+    stage1WavesSurvived_ = 0;
+    stage2WavesSurvived_ = 0;
+    lastObservedWave_ = 1;
     paused_ = false;
     insufficientGoldTimer_ = 0.0f;
+    gateDamageFlashTimer_ = 0.0f;
     hoveredPadId_ = -1;
     selectedTowerType_ = game::entities::TowerType::Normal;
 
@@ -80,15 +87,22 @@ void GameState::startCampaign() {
     powerGrid_.init(gridMap_.getGeneratorPosition(), 0.12f);
     waveManager_.loadStageWaves(game::systems::StageId::Stage1Gate);
     phase_ = GameplayPhase::Stage1Gate;
+
+    audio_.setMusicTrack(game::audio::MusicTrack::Gameplay);
+    audio_.playSfx(game::audio::SfxId::WaveStart);
 }
 
 void GameState::transitionToIntermissionStage2() {
+    stage1WavesSurvived_ = waveManager_.getCurrentWave();
     cleanupActiveStageEntities();
     undoManager_.clear();
 
-    playerGold_ += 240;
+    playerGold_ += 280;
+    playerLives_ = 20;
+    lastObservedWave_ = 0;
     paused_ = false;
     insufficientGoldTimer_ = 0.0f;
+    gateDamageFlashTimer_ = 0.0f;
     hoveredPadId_ = -1;
     intermissionTimer_ = 90.0f;
 
@@ -96,11 +110,15 @@ void GameState::transitionToIntermissionStage2() {
     powerGrid_.init(gridMap_.getGeneratorPosition(), 0.12f);
     waveManager_.clear();
     phase_ = GameplayPhase::IntermissionToStage2;
+
+    audio_.playSfx(game::audio::SfxId::StageTransition);
 }
 
 void GameState::beginStage2Waves() {
     waveManager_.loadStageWaves(game::systems::StageId::Stage2Campus);
+    lastObservedWave_ = waveManager_.getCurrentWave();
     phase_ = GameplayPhase::Stage2Campus;
+    audio_.playSfx(game::audio::SfxId::WaveStart);
 }
 
 void GameState::rebuildSlowZonesAndReroute() {
@@ -110,7 +128,7 @@ void GameState::rebuildSlowZonesAndReroute() {
     for (unsigned int i = 0; i < pads.getSize(); ++i) {
         const auto& pad = pads[i];
         if (pad.occupied && pad.tower && pad.tower->getType() == game::entities::TowerType::Ice) {
-            gridMap_.applySlowZone(pad.center, pad.tower->getRange(), 5.0f);
+            gridMap_.applySlowZone(pad.center, pad.tower->getRangeX(), pad.tower->getRangeY(), 5.0f);
         }
     }
 
@@ -137,10 +155,11 @@ void GameState::tryPlaceTowerAtPad(int padId) {
         return; // Defensive occupied/invalid pad guard
     }
 
-    const int baseCost = game::entities::Tower::getBasePriceForType(selectedTowerType_);
+    const int baseCost = game::entities::Tower::getBasePriceForType(selectedTowerType_) + pad->bonusCost;
     const auto preview = powerGrid_.previewPlacement(pad->center, baseCost);
     if (!preview.valid || playerGold_ < preview.totalCost) {
         insufficientGoldTimer_ = 1.6f; // Defensive insufficient-gold guard
+        audio_.playSfx(game::audio::SfxId::UiError);
         return;
     }
 
@@ -163,6 +182,9 @@ void GameState::tryPlaceTowerAtPad(int padId) {
         break;
     }
 
+    if (pad->isSpecial) {
+        tower->applyPadBonuses(pad->rangeMultiplier, pad->attackSpeedMultiplier);
+    }
     tower->setSprite(&assets_.getTowerTexture(selectedTowerType_));
     pad->tower = tower;
     pad->occupied = true;
@@ -174,6 +196,8 @@ void GameState::tryPlaceTowerAtPad(int padId) {
         powerNodeId
     });
 
+    audio_.playSfx(pad->isSpecial ? game::audio::SfxId::TowerPlaceSpecial : game::audio::SfxId::TowerPlace);
+
     if (selectedTowerType_ == game::entities::TowerType::Ice) {
         rebuildSlowZonesAndReroute();
     }
@@ -183,33 +207,50 @@ void GameState::handleGameplayHudAction(game::ui::HudAction action) {
     switch (action) {
     case game::ui::HudAction::SelectNormalTower:
         selectedTowerType_ = game::entities::TowerType::Normal;
+        audio_.playSfx(game::audio::SfxId::UiSelect, 1.0f, 0.04f);
         break;
     case game::ui::HudAction::SelectIceTower:
         selectedTowerType_ = game::entities::TowerType::Ice;
+        audio_.playSfx(game::audio::SfxId::UiSelect, 1.0f, 0.04f);
         break;
     case game::ui::HudAction::SelectTeslaTower:
         selectedTowerType_ = game::entities::TowerType::Tesla;
+        audio_.playSfx(game::audio::SfxId::UiSelect, 1.0f, 0.04f);
         break;
     case game::ui::HudAction::SelectArtilleryTower:
         selectedTowerType_ = game::entities::TowerType::Artillery;
+        audio_.playSfx(game::audio::SfxId::UiSelect, 1.0f, 0.04f);
         break;
     case game::ui::HudAction::UndoPlacement:
         if (undoManager_.undoLastPlacement(gridMap_, powerGrid_, playerGold_)) {
+            audio_.playSfx(game::audio::SfxId::TowerUndo);
             rebuildSlowZonesAndReroute();
+        } else {
+            audio_.playSfx(game::audio::SfxId::UiError);
         }
         break;
     case game::ui::HudAction::SkipIntermission:
         if (phase_ == GameplayPhase::IntermissionToStage2) {
+            audio_.playSfx(game::audio::SfxId::MenuClick);
             beginStage2Waves();
         }
         break;
     case game::ui::HudAction::TogglePause:
         paused_ = !paused_;
+        audio_.playSfx(game::audio::SfxId::MenuClick);
+        break;
+    case game::ui::HudAction::ToggleMute:
+        audio_.toggleMute();
+        if (!audio_.isMuted()) {
+            audio_.playSfx(game::audio::SfxId::UiSelect);
+        }
         break;
     case game::ui::HudAction::RestartGame:
+        audio_.playSfx(game::audio::SfxId::MenuClick);
         startCampaign();
         break;
     case game::ui::HudAction::ReturnToMenu:
+        audio_.playSfx(game::audio::SfxId::MenuClick);
         cleanupActiveStageEntities();
         gridMap_.unload();
         powerGrid_.clear();
@@ -218,6 +259,7 @@ void GameState::handleGameplayHudAction(game::ui::HudAction action) {
         paused_ = false;
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
         phase_ = GameplayPhase::MainMenu;
+        audio_.setMusicTrack(game::audio::MusicTrack::MainMenu);
         break;
     case game::ui::HudAction::None:
         break;
@@ -240,6 +282,20 @@ void GameState::updateTowersAndCombat(float deltaTime) {
             game::entities::Projectile* proj = tower->fireAt(target);
             if (proj) {
                 activeProjectiles_.push_back(proj);
+                switch (tower->getType()) {
+                case game::entities::TowerType::Normal:
+                    audio_.playSfx(game::audio::SfxId::FireNormal, 0.90f, 0.10f);
+                    break;
+                case game::entities::TowerType::Ice:
+                    audio_.playSfx(game::audio::SfxId::FireIce, 0.95f, 0.08f);
+                    break;
+                case game::entities::TowerType::Tesla:
+                    audio_.playSfx(game::audio::SfxId::FireTesla, 0.95f, 0.08f);
+                    break;
+                case game::entities::TowerType::Artillery:
+                    audio_.playSfx(game::audio::SfxId::FireArtillery, 1.0f, 0.07f);
+                    break;
+                }
             }
         }
     }
@@ -262,10 +318,12 @@ void GameState::updateProjectiles(float deltaTime) {
                     }
                 }
                 visualEffects_.push_back(VisualEffect{impactPos, proj->getSplashRadius(), 0.28f, 0.28f, {255, 130, 45, 220}, 0});
+                audio_.playSfx(game::audio::SfxId::ArtilleryBlast, 1.0f, 0.07f);
             } else {
                 game::entities::Enemy* target = proj->getTarget();
                 if (target && target->isActive()) {
                     target->takeDamage(proj->getDamage());
+                    audio_.playSfx(game::audio::SfxId::EnemyHit, 0.85f, 0.12f);
                     if (proj->getSlowDuration() > 0.0f) {
                         target->applySlow(proj->getSlowFactor(), proj->getSlowDuration());
                     }
@@ -295,6 +353,8 @@ void GameState::updateEnemies(float deltaTime) {
             if (enemy->hasReachedGoal()) {
                 const int lost = enemy->getBreachDamage();
                 playerLives_ = std::max(0, playerLives_ - lost);
+                gateDamageFlashTimer_ = 0.45f;
+                audio_.playSfx(game::audio::SfxId::GateBreach, 1.0f, 0.04f);
                 visualEffects_.push_back(VisualEffect{
                     {enemy->getPosition().x - 36.0f, enemy->getPosition().y - 24.0f},
                     24.0f,
@@ -307,6 +367,18 @@ void GameState::updateEnemies(float deltaTime) {
             } else {
                 const int reward = enemy->getGoldReward();
                 playerGold_ += reward;
+                switch (enemy->getType()) {
+                case game::entities::EnemyType::Juggernaut:
+                    audio_.playSfx(game::audio::SfxId::DeathJuggernaut, 1.0f, 0.06f);
+                    break;
+                case game::entities::EnemyType::Strider:
+                    audio_.playSfx(game::audio::SfxId::DeathStrider, 0.90f, 0.10f);
+                    break;
+                case game::entities::EnemyType::Normal:
+                    audio_.playSfx(game::audio::SfxId::DeathNormal, 0.90f, 0.10f);
+                    break;
+                }
+                audio_.playSfx(game::audio::SfxId::GoldCoin, 0.72f, 0.04f);
                 visualEffects_.push_back(VisualEffect{
                     {enemy->getPosition().x, enemy->getPosition().y - 36.0f},
                     18.0f,
@@ -355,20 +427,25 @@ game::ui::HudViewState GameState::buildHudViewState() const {
     view.gold = playerGold_;
     view.lives = playerLives_;
     view.currentWave = waveManager_.getCurrentWave();
-    view.totalWaves = waveManager_.getTotalWaves();
+    view.waveThreatMultiplier = game::systems::WaveManager::getHpScaleForWave(view.currentWave);
+    view.stage1WavesSurvived = stage1WavesSurvived_;
+    view.stage2WavesSurvived = stage2WavesSurvived_;
     view.intermissionSecondsRemaining = intermissionTimer_;
     view.selectedTower = selectedTowerType_;
     view.canUndo = undoManager_.canUndo();
     view.paused = paused_;
+    view.muted = audio_.isMuted();
     view.showInsufficientGold = (insufficientGoldTimer_ > 0.0f);
 
     if (hoveredPadId_ >= 0) {
         const auto* pad = gridMap_.getPad(hoveredPadId_);
         if (pad && !pad->occupied) {
             view.hoveredPadPos = pad->center;
+            view.hoveredPadIsSpecial = pad->isSpecial;
+            view.hoveredPadBonusCost = pad->bonusCost;
             view.hoveredPadPreview = powerGrid_.previewPlacement(
                 pad->center,
-                game::entities::Tower::getBasePriceForType(selectedTowerType_)
+                game::entities::Tower::getBasePriceForType(selectedTowerType_) + pad->bonusCost
             );
         }
     }
@@ -378,13 +455,21 @@ game::ui::HudViewState GameState::buildHudViewState() const {
 
 void GameState::update(float deltaTime, Vector2 virtualMouse) {
     elapsedTime_ += deltaTime;
+    const bool duckMusic = paused_ || (phase_ == GameplayPhase::IntermissionToStage2) ||
+                           (phase_ == GameplayPhase::GameOverDefeat) || (phase_ == GameplayPhase::GameOverVictory);
+    audio_.update(deltaTime, duckMusic);
 
     switch (phase_) {
     case GameplayPhase::MainMenu: {
         const game::ui::MainMenuAction action = mainMenu_.update(deltaTime, virtualMouse);
+        if (mainMenu_.consumeHoverSoundTrigger()) {
+            audio_.playSfx(game::audio::SfxId::MenuHover);
+        }
         if (action == game::ui::MainMenuAction::Start) {
+            audio_.playSfx(game::audio::SfxId::MenuClick);
             startCampaign();
         } else if (action == game::ui::MainMenuAction::About) {
+            audio_.playSfx(game::audio::SfxId::MenuClick);
             phase_ = GameplayPhase::About;
         } else if (action == game::ui::MainMenuAction::Quit) {
             running_ = false;
@@ -392,7 +477,12 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
         break;
     }
     case GameplayPhase::About: {
-        if (mainMenu_.updateAbout(virtualMouse)) {
+        const bool back = mainMenu_.updateAbout(virtualMouse);
+        if (mainMenu_.consumeHoverSoundTrigger()) {
+            audio_.playSfx(game::audio::SfxId::MenuHover);
+        }
+        if (back) {
+            audio_.playSfx(game::audio::SfxId::MenuClick);
             phase_ = GameplayPhase::MainMenu;
         }
         break;
@@ -403,13 +493,20 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
         if (insufficientGoldTimer_ > 0.0f) {
             insufficientGoldTimer_ = std::max(0.0f, insufficientGoldTimer_ - deltaTime);
         }
+        if (gateDamageFlashTimer_ > 0.0f) {
+            gateDamageFlashTimer_ = std::max(0.0f, gateDamageFlashTimer_ - deltaTime);
+        }
 
         if (IsKeyPressed(KEY_ESCAPE)) {
             paused_ = !paused_;
+            audio_.playSfx(game::audio::SfxId::MenuClick);
         }
 
         const game::ui::HudViewState hudState = buildHudViewState();
-        const game::ui::HudAction hudAction = hud_.update(virtualMouse, hudState);
+        const game::ui::HudAction hudAction = hud_.update(deltaTime, virtualMouse, hudState);
+        if (hud_.consumeHoverSoundTrigger()) {
+            audio_.playSfx(game::audio::SfxId::MenuHover);
+        }
         if (hudAction != game::ui::HudAction::None) {
             handleGameplayHudAction(hudAction);
             if (phase_ == GameplayPhase::MainMenu) {
@@ -439,29 +536,49 @@ void GameState::update(float deltaTime, Vector2 virtualMouse) {
         }
 
         waveManager_.update(deltaTime, gridMap_, assets_, activeEnemies_);
+        if (waveManager_.getCurrentWave() != lastObservedWave_ && waveManager_.getCurrentWave() > 1) {
+            lastObservedWave_ = waveManager_.getCurrentWave();
+            audio_.playSfx(game::audio::SfxId::WaveStart);
+        }
+        const int waveBonus = waveManager_.consumeWaveBonusGold();
+        if (waveBonus > 0) {
+            playerGold_ += waveBonus;
+            audio_.playSfx(game::audio::SfxId::GoldCoin);
+            visualEffects_.push_back(VisualEffect{
+                {550.0f, 76.0f},
+                20.0f,
+                1.10f,
+                1.10f,
+                {255, 224, 80, 255},
+                waveBonus,
+                0
+            });
+        }
+
         updateTowersAndCombat(deltaTime);
         updateProjectiles(deltaTime);
         updateEnemies(deltaTime);
         updateVisualEffects(deltaTime);
 
         if (playerLives_ <= 0) {
-            phase_ = GameplayPhase::GameOverDefeat;
-            return;
-        }
-
-        if (waveManager_.isStageCleared(activeEnemies_)) {
             if (phase_ == GameplayPhase::Stage1Gate) {
                 transitionToIntermissionStage2();
             } else if (phase_ == GameplayPhase::Stage2Campus) {
-                phase_ = GameplayPhase::GameOverVictory;
+                stage2WavesSurvived_ = waveManager_.getCurrentWave();
+                phase_ = GameplayPhase::GameOverDefeat;
+                audio_.playSfx(game::audio::SfxId::GameOver);
             }
+            return;
         }
         break;
     }
     case GameplayPhase::GameOverVictory:
     case GameplayPhase::GameOverDefeat: {
         SetMouseCursor(MOUSE_CURSOR_DEFAULT);
-        const game::ui::HudAction action = hud_.update(virtualMouse, buildHudViewState());
+        const game::ui::HudAction action = hud_.update(deltaTime, virtualMouse, buildHudViewState());
+        if (hud_.consumeHoverSoundTrigger()) {
+            audio_.playSfx(game::audio::SfxId::MenuHover);
+        }
         if (action == game::ui::HudAction::RestartGame || action == game::ui::HudAction::ReturnToMenu) {
             handleGameplayHudAction(action);
         } else if (IsKeyPressed(KEY_ESCAPE)) {
@@ -493,11 +610,14 @@ void GameState::render() const {
             if (pad->occupied && pad->tower) {
                 pad->tower->renderRangeIndicator();
             } else if (!pad->occupied) {
-                const float range = game::entities::Tower::getRangeForType(selectedTowerType_);
-                DrawCircleV(pad->center, range, {45, 170, 226, 26});
-                DrawCircleLines(static_cast<int>(pad->center.x), static_cast<int>(pad->center.y), range, {45, 170, 226, 170});
+                const float rangeY = game::entities::Tower::getRangeForType(selectedTowerType_) * pad->rangeMultiplier;
+                const float rangeX = rangeY * game::entities::Tower::kOvalHorizontalRatio;
+                const Color ellipseFill = pad->isSpecial ? Color{255, 200, 50, 34} : Color{45, 170, 226, 26};
+                const Color ellipseRing = pad->isSpecial ? Color{255, 215, 75, 205} : Color{45, 170, 226, 175};
+                DrawEllipse(static_cast<int>(pad->center.x), static_cast<int>(pad->center.y), rangeX, rangeY, ellipseFill);
+                DrawEllipseLines(static_cast<int>(pad->center.x), static_cast<int>(pad->center.y), rangeX, rangeY, ellipseRing);
 
-                const int baseCost = game::entities::Tower::getBasePriceForType(selectedTowerType_);
+                const int baseCost = game::entities::Tower::getBasePriceForType(selectedTowerType_) + pad->bonusCost;
                 const auto preview = powerGrid_.previewPlacement(pad->center, baseCost);
                 powerGrid_.renderPreviewWire(pad->center, preview.valid && playerGold_ >= preview.totalCost);
             }
@@ -557,8 +677,9 @@ void GameState::render() const {
         }
     }
 
-    // 4. Top-level 1920x1080 HUD overlay
-    hud_.render(buildHudViewState(), assets_.getPauseIcon(), assets_.getPixelFont());
+    // 4. Diegetic Gate / CS Building health bar & sleek 1920x1080 HUD overlay
+    gridMap_.renderObjectiveHealthBar(playerLives_, 20, gateDamageFlashTimer_, assets_.getPixelFont());
+    hud_.render(buildHudViewState(), assets_);
 }
 
 bool GameState::shouldClose() const {

@@ -18,6 +18,7 @@ struct EnemySpawnInfo {
     game::entities::EnemyType type{game::entities::EnemyType::Normal};
     unsigned int spawnLaneIndex{0};
     float delayBeforeSpawn{1.0f};
+    bool reinforcedBoss{false};
 };
 
 /**
@@ -29,7 +30,7 @@ public:
     ~WaveManager() = default;
 
     /**
-     * @brief Enqueues all scripted enemy spawns for the given @p stage.
+     * @brief Initializes infinite escalating wave scheduling for the given @p stage.
      * @param stage Active stage identifier.
      */
     void loadStageWaves(StageId stage);
@@ -40,7 +41,7 @@ public:
     void clear();
 
     /**
-     * @brief Advances wave spawn timers and pushes newly spawned enemies into @p activeEnemies.
+     * @brief Advances wave spawn timers, enqueues subsequent infinite waves, and spawns enemies.
      * @param deltaTime Elapsed frame time in seconds.
      * @param grid Stage navigation map used to resolve spawn positions and initial paths.
      * @param assets Sprite atlas providing 4-frame enemy sprite sets.
@@ -52,29 +53,36 @@ public:
                 dsa::DoublyLinkedList<game::entities::Enemy*>& activeEnemies);
 
     /**
-     * @brief Checks whether all scripted spawns in the queue have been emitted.
+     * @brief Checks whether all scripted spawns in the current wave queue have been emitted.
      * @return true if the spawn queue is empty.
      */
     bool isQueueEmpty() const { return spawnQueue_.empty(); }
 
     /**
-     * @brief Checks whether both the spawn queue and active enemy list are empty.
-     * @param activeEnemies Live enemy list on the stage.
-     * @return true when the stage's waves are completely cleared.
+     * @brief Returns and clears accumulated wave-clear bonus gold.
      */
-    bool isStageCleared(const dsa::DoublyLinkedList<game::entities::Enemy*>& activeEnemies) const {
-        return spawnQueue_.empty() && activeEnemies.empty();
+    int consumeWaveBonusGold() {
+        const int bonus = pendingWaveBonusGold_;
+        pendingWaveBonusGold_ = 0;
+        return bonus;
     }
 
     unsigned int getCurrentWave() const { return currentWave_; }
-    unsigned int getTotalWaves() const { return totalWaves_; }
+    unsigned int getWavesCleared() const { return wavesCleared_; }
     unsigned int getRemainingSpawns() const { return spawnQueue_.getSize(); }
 
+    static float getHpScaleForWave(unsigned int waveNum);
+    static float getSpeedScaleForWave(unsigned int waveNum);
+
 private:
+    void enqueueWave(unsigned int waveNum, float firstDelay);
+
     dsa::Queue<EnemySpawnInfo> spawnQueue_{};
+    StageId activeStage_{StageId::Stage1Gate};
     unsigned int currentWave_{0};
-    unsigned int totalWaves_{0};
-    unsigned int initialQueueCount_{0};
+    unsigned int wavesCleared_{0};
+    unsigned int enemySpreadCounter_{0};
+    int pendingWaveBonusGold_{0};
     float spawnTimer_{0.0f};
 };
 

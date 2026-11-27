@@ -129,10 +129,24 @@ void MainMenu::unload() {
     SetMouseCursor(MOUSE_CURSOR_DEFAULT);
 }
 
+bool MainMenu::consumeHoverSoundTrigger() {
+    const bool triggered = hoverSoundTriggered_;
+    hoverSoundTriggered_ = false;
+    return triggered;
+}
+
 MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
+    const bool prevStart = startHovered_;
+    const bool prevAbout = aboutHovered_;
+    const bool prevQuit = quitHovered_;
+
     startHovered_ = CheckCollisionPointRec(virtualMouse, kStartHitbox);
     aboutHovered_ = CheckCollisionPointRec(virtualMouse, kAboutHitbox);
     quitHovered_ = CheckCollisionPointRec(virtualMouse, kQuitHitbox);
+
+    if ((startHovered_ && !prevStart) || (aboutHovered_ && !prevAbout) || (quitHovered_ && !prevQuit)) {
+        hoverSoundTriggered_ = true;
+    }
 
     const float targetScale = quitHovered_ ? kQuitHoverScale : 1.0f;
     const float lerpFactor = std::min(1.0f, deltaTime * kQuitScaleSpeed);
@@ -165,12 +179,16 @@ MainMenuAction MainMenu::update(float deltaTime, Vector2 virtualMouse) {
 }
 
 bool MainMenu::updateAbout(Vector2 virtualMouse) {
+    const int prevLink = hoveredAboutLink_;
     hoveredAboutLink_ = -1;
     for (int i = 0; i < kAboutLinkCount; ++i) {
         if (CheckCollisionPointRec(virtualMouse, kAboutLinks[i].bounds)) {
             hoveredAboutLink_ = i;
             break;
         }
+    }
+    if (hoveredAboutLink_ >= 0 && hoveredAboutLink_ != prevLink) {
+        hoverSoundTriggered_ = true;
     }
 
     SetMouseCursor(hoveredAboutLink_ >= 0 ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);

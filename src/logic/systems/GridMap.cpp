@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <string>
 
 namespace game::systems {
@@ -47,9 +48,9 @@ void GridMap::unload() {
     hasSlowZones_ = false;
 }
 
-void GridMap::addPad(Vector2 center) {
+void GridMap::addPad(Vector2 center, bool isSpecial, int bonusCost, float rangeMult, float speedMult) {
     const int id = static_cast<int>(towerPads_.getSize());
-    towerPads_.push_back(TowerPad{id, center, 50.0f, false, nullptr});
+    towerPads_.push_back(TowerPad{id, center, 50.0f, false, nullptr, isSpecial, bonusCost, rangeMult, speedMult});
 }
 
 void GridMap::connectNodes(unsigned int a, unsigned int b) {
@@ -76,14 +77,15 @@ void GridMap::buildStage1GraphAndPads() {
     generatorPos_ = {1255.0f, 195.0f};
 
     // 15 tower build pads aligned to the stone diamond pads on map_01_campus_gate.png
+    // Farther outer-column plates ({615, 445} & {1315, 445}) are Special Plates (+$40, +35% range & speed)
     addPad({720.0f, 275.0f});
     addPad({715.0f, 375.0f});
-    addPad({615.0f, 445.0f});
+    addPad({615.0f, 445.0f}, true, 40, 1.35f, 1.35f);
     addPad({715.0f, 515.0f});
     addPad({715.0f, 650.0f});
 
     addPad({1205.0f, 375.0f});
-    addPad({1315.0f, 445.0f});
+    addPad({1315.0f, 445.0f}, true, 40, 1.35f, 1.35f);
     addPad({1205.0f, 515.0f});
     addPad({1205.0f, 650.0f});
 
@@ -117,13 +119,13 @@ void GridMap::buildStage1GraphAndPads() {
     const unsigned int gateGoal    = addNode({960.0f, 160.0f},  TileType::WalkableRoad, 1.0f);  // 12
 
     // Parallel inner-brick sub-lanes inside central walkway (x = 860..1060, clear of hedges)
-    const unsigned int brickL1     = addNode({905.0f, 610.0f},  TileType::WalkableRoad, 1.35f); // 13
-    const unsigned int brickL2     = addNode({905.0f, 460.0f},  TileType::WalkableRoad, 1.35f); // 14
-    const unsigned int brickL3     = addNode({905.0f, 310.0f},  TileType::WalkableRoad, 1.35f); // 15
+    const unsigned int brickL1     = addNode({895.0f, 610.0f},  TileType::WalkableRoad, 1.0f);  // 13
+    const unsigned int brickL2     = addNode({895.0f, 460.0f},  TileType::WalkableRoad, 1.0f);  // 14
+    const unsigned int brickL3     = addNode({895.0f, 310.0f},  TileType::WalkableRoad, 1.0f);  // 15
 
-    const unsigned int brickR1     = addNode({1015.0f, 610.0f}, TileType::WalkableRoad, 1.35f); // 16
-    const unsigned int brickR2     = addNode({1015.0f, 460.0f}, TileType::WalkableRoad, 1.35f); // 17
-    const unsigned int brickR3     = addNode({1015.0f, 310.0f}, TileType::WalkableRoad, 1.35f); // 18
+    const unsigned int brickR1     = addNode({1025.0f, 610.0f}, TileType::WalkableRoad, 1.0f);  // 16
+    const unsigned int brickR2     = addNode({1025.0f, 460.0f}, TileType::WalkableRoad, 1.0f);  // 17
+    const unsigned int brickR3     = addNode({1025.0f, 310.0f}, TileType::WalkableRoad, 1.0f);  // 18
 
     connectNodes(spawnLeft, roadL1);
     connectNodes(roadL1, roadL2);
@@ -181,45 +183,31 @@ void GridMap::buildStage2GraphAndPads() {
         return navGraph_.addVertex(TileNode{id, pos, terrain, w});
     };
 
-    // Spawns & Objective strictly on breached gates, tuff-paver plaza, and brick corridors
+    // Single entrance path ONLY: bottom breached double gate -> wide tuff-paver plaza -> CS Building stairs
+    // Three parallel lanes across the tuff-paver plaza keep Dijkstra rerouting & barricades active cleanly.
     const unsigned int spawnGateMain  = addNode({960.0f, 1055.0f}, TileType::WalkableRoad, 1.0f);  // 0
-    const unsigned int spawnGateLeft  = addNode({670.0f, 1055.0f}, TileType::WalkableRoad, 1.0f);  // 1
-    const unsigned int spawnArchRight = addNode({1890.0f, 235.0f}, TileType::WalkableRoad, 1.0f);  // 2
+    const unsigned int plaza1         = addNode({960.0f, 895.0f},  TileType::WalkableRoad, 1.0f);  // 1
 
-    const unsigned int plaza1         = addNode({960.0f, 895.0f},  TileType::WalkableRoad, 1.0f);  // 3
-    const unsigned int plaza2         = addNode({960.0f, 680.0f},  TileType::WalkableRoad, 1.0f);  // 4
-    const unsigned int plaza3         = addNode({960.0f, 460.0f},  TileType::WalkableRoad, 1.0f);  // 5
-    const unsigned int plazaCross     = addNode({960.0f, 235.0f},  TileType::WalkableRoad, 1.0f);  // 6
+    const unsigned int plaza2         = addNode({960.0f, 680.0f},  TileType::WalkableRoad, 1.0f);  // 2
+    const unsigned int plaza3         = addNode({960.0f, 460.0f},  TileType::WalkableRoad, 1.0f);  // 3
 
-    const unsigned int topCorridorMid = addNode({720.0f, 235.0f},  TileType::WalkableRoad, 1.0f);  // 7
-    const unsigned int csStairsGoal   = addNode({465.0f, 215.0f},  TileType::WalkableRoad, 1.0f);  // 8
+    const unsigned int plazaL1        = addNode({895.0f, 760.0f},  TileType::WalkableRoad, 1.0f);  // 4
+    const unsigned int plazaL2        = addNode({895.0f, 560.0f},  TileType::WalkableRoad, 1.0f);  // 5
+    const unsigned int plazaL3        = addNode({895.0f, 360.0f},  TileType::WalkableRoad, 1.0f);  // 6
 
-    // Top-right corridor straight through iron arch & south of sandbag bunker
-    const unsigned int archEntry      = addNode({1575.0f, 238.0f}, TileType::WalkableRoad, 1.0f);  // 9
-    const unsigned int topRightMid    = addNode({1355.0f, 248.0f}, TileType::WalkableRoad, 1.0f);  // 10
+    const unsigned int plazaR1        = addNode({1025.0f, 760.0f}, TileType::WalkableRoad, 1.0f);  // 7
+    const unsigned int plazaR2        = addNode({1025.0f, 560.0f}, TileType::WalkableRoad, 1.0f);  // 8
+    const unsigned int plazaR3        = addNode({1025.0f, 360.0f}, TileType::WalkableRoad, 1.0f);  // 9
 
-    // Left gate entry onto vertical tan sidewalk strip (clears barbed wire wall & curbs)
-    const unsigned int leftGateEntry  = addNode({670.0f, 892.0f},  TileType::WalkableRoad, 1.2f);  // 11
-    const unsigned int sideStripBot   = addNode({790.0f, 885.0f},  TileType::WalkableRoad, 1.2f);  // 12
-    const unsigned int sideStripMid   = addNode({790.0f, 610.0f},  TileType::WalkableRoad, 1.2f);  // 13
-    const unsigned int sideStripTop   = addNode({790.0f, 370.0f},  TileType::WalkableRoad, 1.2f);  // 14
-    const unsigned int sideStripJoin  = addNode({790.0f, 235.0f},  TileType::WalkableRoad, 1.2f);  // 15
-
-    // Parallel inner-plaza lanes inside central tuff-paver plaza (x = 840..1090, clear of hedges)
-    const unsigned int plazaL1        = addNode({900.0f, 760.0f},  TileType::WalkableRoad, 1.35f); // 16
-    const unsigned int plazaL2        = addNode({900.0f, 560.0f},  TileType::WalkableRoad, 1.35f); // 17
-    const unsigned int plazaL3        = addNode({900.0f, 360.0f},  TileType::WalkableRoad, 1.35f); // 18
-
-    const unsigned int plazaR1        = addNode({1025.0f, 760.0f}, TileType::WalkableRoad, 1.35f); // 19
-    const unsigned int plazaR2        = addNode({1025.0f, 560.0f}, TileType::WalkableRoad, 1.35f); // 20
-    const unsigned int plazaR3        = addNode({1025.0f, 360.0f}, TileType::WalkableRoad, 1.35f); // 21
+    const unsigned int plazaCross     = addNode({960.0f, 235.0f},  TileType::WalkableRoad, 1.0f);  // 10
+    const unsigned int topCorridorMid = addNode({720.0f, 235.0f},  TileType::WalkableRoad, 1.0f);  // 11
+    const unsigned int csStairsGoal   = addNode({465.0f, 215.0f},  TileType::WalkableRoad, 1.0f);  // 12
 
     connectNodes(spawnGateMain, plaza1);
     connectNodes(plaza1, plaza2);
     connectNodes(plaza2, plaza3);
     connectNodes(plaza3, plazaCross);
-    connectNodes(plazaCross, sideStripJoin);
-    connectNodes(sideStripJoin, topCorridorMid);
+    connectNodes(plazaCross, topCorridorMid);
     connectNodes(topCorridorMid, csStairsGoal);
 
     connectNodes(plaza1, plazaL1);
@@ -232,30 +220,19 @@ void GridMap::buildStage2GraphAndPads() {
     connectNodes(plazaR2, plazaR3);
     connectNodes(plazaR3, plazaCross);
 
-    connectNodes(spawnGateLeft, leftGateEntry);
-    connectNodes(leftGateEntry, sideStripBot);
-    connectNodes(sideStripBot, sideStripMid);
-    connectNodes(sideStripMid, sideStripTop);
-    connectNodes(sideStripTop, sideStripJoin);
-
-    connectNodes(spawnArchRight, archEntry);
-    connectNodes(archEntry, topRightMid);
-    connectNodes(topRightMid, plazaCross);
-
     spawnVertices_.push_back(spawnGateMain);
-    spawnVertices_.push_back(spawnGateLeft);
-    spawnVertices_.push_back(spawnArchRight);
     objectiveVertex_ = csStairsGoal;
     blockedMask_ = dsa::DynamicSafeArray<bool>(navGraph_.getVertexCount(), false);
 
-    // Candidate barricade cells: mandatory bridges (plazaCross, sideStripMid) exercise
-    // recursive backtracking rollbacks before placing 2 safe barricades on plaza2 & plazaL2.
+    // Candidate barricade cells: mandatory bridge (plazaCross) exercises recursive
+    // backtracking rollback before placing 2 stylized roadblocks on plaza2 & plazaL2,
+    // leaving plazaR1->R2->R3 wide open on the tuff-paver plaza.
     barricadeCandidates_.push_back(plazaCross);
     barricadeCandidates_.push_back(plaza2);
-    barricadeCandidates_.push_back(sideStripMid);
     barricadeCandidates_.push_back(plazaL2);
+    barricadeCandidates_.push_back(plazaR2);
 
-    // Place 2 campus barricades guaranteed not to seal off any of the 3 spawns
+    // Place 2 campus barricades guaranteed not to seal off the path
     (void)placeBarricades(2);
 }
 
@@ -316,7 +293,16 @@ void GridMap::resetSlowZones() {
     hasSlowZones_ = false;
 }
 
-void GridMap::applySlowZone(Vector2 center, float radius, float slowWeight) {
+void GridMap::applySlowZone(Vector2 center, float radiusX, float radiusY, float slowWeight) {
+    if (radiusX <= 0.0f || radiusY <= 0.0f) {
+        return;
+    }
+    auto inEllipse = [&](Vector2 pt) -> bool {
+        const float nx = (pt.x - center.x) / radiusX;
+        const float ny = (pt.y - center.y) / radiusY;
+        return (nx * nx + ny * ny) <= 1.0f;
+    };
+
     const unsigned int n = navGraph_.getVertexCount();
     for (unsigned int u = 0; u < n; ++u) {
         const TileNode& nu = navGraph_.getVertex(u);
@@ -324,7 +310,7 @@ void GridMap::applySlowZone(Vector2 center, float radius, float slowWeight) {
         for (unsigned int i = 0; i < neighbors.getSize(); ++i) {
             const unsigned int v = neighbors[i].to;
             const TileNode& nv = navGraph_.getVertex(v);
-            if (distBetween(center, nu.worldPos) <= radius || distBetween(center, nv.worldPos) <= radius) {
+            if (inEllipse(nu.worldPos) || inEllipse(nv.worldPos)) {
                 const float updated = std::max(slowWeight, neighbors[i].weight);
                 navGraph_.setEdgeWeight(u, v, updated);
                 hasSlowZones_ = true;
@@ -361,34 +347,93 @@ void GridMap::render(int hoveredPadId) const {
         ClearBackground({38, 62, 42, 255});
     }
 
-    // Subtle path indicator for procedural backtracked barricades in Stage 2
+    // Stylized yellow/black hazard roadblock barricades for procedural backtracked obstacles in Stage 2
     for (unsigned int i = 0; i < blockedMask_.getSize(); ++i) {
         if (!blockedMask_[i]) {
             continue;
         }
         const Vector2 p = navGraph_.getVertex(i).worldPos;
-        DrawRectangleRounded({p.x - 36.0f, p.y - 18.0f, 72.0f, 36.0f}, 0.25f, 6, {62, 45, 34, 240});
-        DrawRectangleRoundedLinesEx({p.x - 36.0f, p.y - 18.0f, 72.0f, 36.0f}, 0.25f, 6, 3.0f, {230, 175, 45, 255});
-        DrawLineEx({p.x - 24.0f, p.y - 10.0f}, {p.x + 24.0f, p.y + 10.0f}, 4.0f, {220, 75, 45, 230});
-        DrawLineEx({p.x - 24.0f, p.y + 10.0f}, {p.x + 24.0f, p.y - 10.0f}, 4.0f, {220, 75, 45, 230});
+        // Soft ground shadow
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + 14.0f), 36.0f, 11.0f, {14, 16, 20, 120});
+        // Steel stand legs
+        DrawRectangle(static_cast<int>(p.x - 24.0f), static_cast<int>(p.y - 2.0f), 7, 17, {45, 50, 58, 255});
+        DrawRectangle(static_cast<int>(p.x + 17.0f), static_cast<int>(p.y - 2.0f), 7, 17, {45, 50, 58, 255});
+        // Hazard beam + diagonal dark stripes
+        const Rectangle beam{p.x - 32.0f, p.y - 16.0f, 64.0f, 18.0f};
+        DrawRectangleRec(beam, {236, 184, 38, 255});
+        for (int s = -24; s <= 24; s += 16) {
+            const float x0 = p.x + static_cast<float>(s);
+            DrawLineEx({x0 - 4.0f, p.y + 1.0f}, {x0 + 6.0f, p.y - 15.0f}, 6.0f, {32, 34, 40, 255});
+        }
+        DrawRectangleLinesEx(beam, 2.5f, {28, 24, 20, 255});
+        DrawLineEx({beam.x + 2.0f, beam.y + 2.5f}, {beam.x + beam.width - 2.0f, beam.y + 2.5f}, 2.0f, {255, 232, 130, 190});
     }
 
     // Generator power-grid beacon ring
     DrawCircleLines(static_cast<int>(generatorPos_.x), static_cast<int>(generatorPos_.y), 46.0f, {255, 209, 59, 195});
 
-    // Tower placement pad feedback rings
+    // Tower placement pad feedback rings (Special Plates highlighted in bright gold)
     for (unsigned int i = 0; i < towerPads_.getSize(); ++i) {
         const TowerPad& pad = towerPads_[i];
         if (!pad.occupied) {
             const bool isHovered = (pad.padId == hoveredPadId);
             if (isHovered) {
-                DrawCircleV(pad.center, 44.0f, {45, 170, 226, 65});
-                DrawCircleLines(static_cast<int>(pad.center.x), static_cast<int>(pad.center.y), 44.0f, {255, 209, 59, 240});
+                DrawCircleV(pad.center, 44.0f, pad.isSpecial ? Color{255, 200, 45, 85} : Color{45, 170, 226, 65});
+                DrawCircleLines(static_cast<int>(pad.center.x), static_cast<int>(pad.center.y), 44.0f, {255, 209, 59, 245});
+            } else if (pad.isSpecial) {
+                DrawCircleV(pad.center, 39.0f, {255, 190, 40, 34});
+                DrawCircleLines(static_cast<int>(pad.center.x), static_cast<int>(pad.center.y), 39.0f, {255, 209, 59, 215});
+                DrawCircleLines(static_cast<int>(pad.center.x), static_cast<int>(pad.center.y), 43.0f, {255, 232, 120, 130});
             } else {
                 DrawCircleLines(static_cast<int>(pad.center.x), static_cast<int>(pad.center.y), 36.0f, {255, 255, 255, 70});
             }
         }
     }
+}
+
+void GridMap::renderObjectiveHealthBar(int currentLives, int maxLives, float damageFlashTimer, const Font& font) const {
+    const int clampedLives = std::max(0, currentLives);
+    const int safeMax = std::max(1, maxLives);
+    const float ratio = std::clamp(static_cast<float>(clampedLives) / static_cast<float>(safeMax), 0.0f, 1.0f);
+
+    const bool isGate = (currentStage_ == StageId::Stage1Gate);
+    const Rectangle box = isGate
+                              ? Rectangle{846.0f, 44.0f, 228.0f, 32.0f}
+                              : Rectangle{345.0f, 92.0f, 224.0f, 32.0f};
+
+    const bool flashing = (damageFlashTimer > 0.0f);
+    const Color borderCol = flashing ? Color{255, 95, 80, 255} : Color{225, 195, 115, 240};
+    const Color fillCol = (ratio > 0.55f)
+                              ? Color{64, 212, 98, 255}
+                              : (ratio > 0.25f ? Color{245, 185, 50, 255} : Color{235, 62, 52, 255});
+
+    // Drop shadow anchored onto building facade
+    DrawRectangleRounded({box.x + 2.0f, box.y + 4.0f, box.width, box.height}, 0.28f, 6, {8, 10, 14, 165});
+    DrawRectangleRounded(box, 0.28f, 6, {18, 22, 30, 232});
+
+    const float padX = 4.0f;
+    const float padY = 4.0f;
+    const float innerW = (box.width - padX * 2.0f) * ratio;
+    const float innerH = box.height - padY * 2.0f;
+    if (innerW > 1.0f) {
+        DrawRectangleRounded({box.x + padX, box.y + padY, innerW, innerH}, 0.22f, 4, fillCol);
+        DrawRectangle(
+            static_cast<int>(box.x + padX + 2.0f),
+            static_cast<int>(box.y + padY + 1.0f),
+            std::max(1, static_cast<int>(innerW - 4.0f)),
+            4,
+            {255, 255, 255, 80}
+        );
+    }
+
+    DrawRectangleRoundedLinesEx(box, 0.28f, 6, flashing ? 3.0f : 2.2f, borderCol);
+
+    char hpLabel[48];
+    std::snprintf(hpLabel, sizeof(hpLabel), "%s %d/%d", isGate ? "MAIN GATE" : "CS BLDG", clampedLives, safeMax);
+    const Vector2 textSize = MeasureTextEx(font, hpLabel, 17.0f, 1.1f);
+    const Vector2 textPos{box.x + (box.width - textSize.x) * 0.5f, box.y + (box.height - textSize.y) * 0.5f - 0.5f};
+    DrawTextEx(font, hpLabel, {textPos.x + 1.5f, textPos.y + 1.5f}, 17.0f, 1.1f, {10, 12, 16, 230});
+    DrawTextEx(font, hpLabel, textPos, 17.0f, 1.1f, {255, 250, 235, 255});
 }
 
 } // namespace game::systems

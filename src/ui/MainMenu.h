@@ -61,6 +61,11 @@ public:
      */
     void renderAbout() const;
 
+    /**
+     * @brief Returns true once whenever the mouse newly enters a menu or About interactive button.
+     */
+    bool consumeHoverSoundTrigger();
+
 private:
     /**
      * @brief Loads a texture from assets/ui/menu/ with bilinear filtering enabled.
@@ -93,6 +98,7 @@ private:
     bool quitHovered_{false};
     float quitScale_{1.0f};
     int hoveredAboutLink_{-1};
+    bool hoverSoundTriggered_{false};
 };
 
 } // namespace game::ui

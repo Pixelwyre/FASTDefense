@@ -103,7 +103,15 @@ public:
      */
     virtual const char* getName() const = 0;
 
+    static constexpr float kOvalHorizontalRatio = 1.45f;
+
     void setSprite(const Texture2D* sprite) { sprite_ = sprite; }
+    void applyPadBonuses(float rangeMult, float speedMult) {
+        range_ *= rangeMult;
+        if (speedMult > 0.0f) {
+            fireInterval_ /= speedMult;
+        }
+    }
     static int getBasePriceForType(TowerType type);
     static float getRangeForType(TowerType type);
 
@@ -113,6 +121,8 @@ public:
     int getBaseCost() const { return baseCost_; }
     int getTotalCost() const { return totalCost_; }
     float getRange() const { return range_; }
+    float getRangeX() const { return range_ * kOvalHorizontalRatio; }
+    float getRangeY() const { return range_; }
     float getDamage() const { return damage_; }
     float getFireInterval() const { return fireInterval_; }
     bool isReadyToFire() const { return cooldownTimer_ <= 0.0f; }
@@ -141,7 +151,7 @@ protected:
 class NormalTower : public Tower {
 public:
     NormalTower(Vector2 pos, int padId, unsigned int powerNodeId, int totalCost)
-        : Tower(TowerType::Normal, pos, padId, powerNodeId, 70, totalCost, 250.0f, 20.0f, 0.42f, TargetPriority::ClosestToGoal) {}
+        : Tower(TowerType::Normal, pos, padId, powerNodeId, 70, totalCost, 285.0f, 22.0f, 0.40f, TargetPriority::ClosestToGoal) {}
 
     Projectile* fireAt(Enemy* target) override;
     const char* getName() const override { return "High Speed Tower"; }
@@ -153,7 +163,7 @@ public:
 class IceTower : public Tower {
 public:
     IceTower(Vector2 pos, int padId, unsigned int powerNodeId, int totalCost)
-        : Tower(TowerType::Ice, pos, padId, powerNodeId, 110, totalCost, 235.0f, 10.0f, 1.05f, TargetPriority::ClosestToGoal) {}
+        : Tower(TowerType::Ice, pos, padId, powerNodeId, 110, totalCost, 275.0f, 12.0f, 0.85f, TargetPriority::ClosestToGoal) {}
 
     Projectile* fireAt(Enemy* target) override;
     const char* getName() const override { return "Ice Tower"; }
@@ -172,7 +182,7 @@ private:
 class TeslaTower : public Tower {
 public:
     TeslaTower(Vector2 pos, int padId, unsigned int powerNodeId, int totalCost)
-        : Tower(TowerType::Tesla, pos, padId, powerNodeId, 150, totalCost, 265.0f, 36.0f, 1.85f, TargetPriority::HighestHp) {}
+        : Tower(TowerType::Tesla, pos, padId, powerNodeId, 150, totalCost, 300.0f, 40.0f, 1.45f, TargetPriority::HighestHp) {}
 
     Projectile* fireAt(Enemy* target) override;
     const char* getName() const override { return "Tesla Tower"; }
@@ -189,7 +199,7 @@ private:
 class ArtilleryTower : public Tower {
 public:
     ArtilleryTower(Vector2 pos, int padId, unsigned int powerNodeId, int totalCost)
-        : Tower(TowerType::Artillery, pos, padId, powerNodeId, 160, totalCost, 300.0f, 70.0f, 2.30f, TargetPriority::ClosestToGoal) {}
+        : Tower(TowerType::Artillery, pos, padId, powerNodeId, 160, totalCost, 340.0f, 75.0f, 2.05f, TargetPriority::ClosestToGoal) {}
 
     Projectile* fireAt(Enemy* target) override;
     const char* getName() const override { return "Artillery Tower"; }

@@ -40,15 +40,15 @@ int Tower::getBasePriceForType(TowerType type) {
 float Tower::getRangeForType(TowerType type) {
     switch (type) {
     case TowerType::Normal:
-        return 250.0f;
+        return 285.0f;
     case TowerType::Ice:
-        return 235.0f;
+        return 275.0f;
     case TowerType::Tesla:
-        return 265.0f;
-    case TowerType::Artillery:
         return 300.0f;
+    case TowerType::Artillery:
+        return 340.0f;
     }
-    return 250.0f;
+    return 285.0f;
 }
 
 void Tower::update(float deltaTime) {
@@ -71,8 +71,10 @@ void Tower::renderRangeIndicator() const {
         ringColor = {240, 105, 55, 185};
     }
 
-    DrawCircleV(position_, range_, fillColor);
-    DrawCircleLines(static_cast<int>(position_.x), static_cast<int>(position_.y), range_, ringColor);
+    const float rx = getRangeX();
+    const float ry = getRangeY();
+    DrawEllipse(static_cast<int>(position_.x), static_cast<int>(position_.y), rx, ry, fillColor);
+    DrawEllipseLines(static_cast<int>(position_.x), static_cast<int>(position_.y), rx, ry, ringColor);
 }
 
 void Tower::render() const {
@@ -103,7 +105,8 @@ Enemy* Tower::acquireTarget(const dsa::DoublyLinkedList<Enemy*>& activeEnemies) 
     }
 
     dsa::PriorityQueue<TargetCandidate, true> pq;
-    const float rangeSq = range_ * range_;
+    const float rx = getRangeX();
+    const float ry = getRangeY();
 
     for (auto* node = activeEnemies.getHead(); node != nullptr; node = node->next) {
         Enemy* enemy = node->data;
@@ -111,9 +114,9 @@ Enemy* Tower::acquireTarget(const dsa::DoublyLinkedList<Enemy*>& activeEnemies) 
             continue;
         }
         const Vector2 epos = enemy->getPosition();
-        const float dx = epos.x - position_.x;
-        const float dy = epos.y - position_.y;
-        if (dx * dx + dy * dy > rangeSq) {
+        const float nx = (epos.x - position_.x) / rx;
+        const float ny = (epos.y - position_.y) / ry;
+        if (nx * nx + ny * ny > 1.0f) {
             continue;
         }
 

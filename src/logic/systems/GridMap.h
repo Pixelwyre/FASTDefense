@@ -47,6 +47,10 @@ struct TowerPad {
     float hitRadius{50.0f};
     bool occupied{false};
     game::entities::Tower* tower{nullptr};
+    bool isSpecial{false};
+    int bonusCost{0};
+    float rangeMultiplier{1.0f};
+    float attackSpeedMultiplier{1.0f};
 };
 
 /**
@@ -73,6 +77,11 @@ public:
      * @param hoveredPadId Pad ID currently under the cursor (-1 if none).
      */
     void render(int hoveredPadId = -1) const;
+
+    /**
+     * @brief Draws the diegetic Gate (Stage 1) or CS Building (Stage 2) health bar on the structure itself.
+     */
+    void renderObjectiveHealthBar(int currentLives, int maxLives, float damageFlashTimer, const Font& font) const;
 
     /**
      * @brief Finds the index of the tower pad under @p virtualMouse, or -1 if none.
@@ -111,12 +120,13 @@ public:
     void resetSlowZones();
 
     /**
-     * @brief Raises graph edge weights within an Ice Tower's radius to trigger Dijkstra rerouting.
+     * @brief Raises graph edge weights within an Ice Tower's elliptical radius to trigger Dijkstra rerouting.
      * @param center Tower center coordinate.
-     * @param radius Effect radius in pixels.
+     * @param radiusX Horizontal oval radius in pixels.
+     * @param radiusY Vertical oval radius in pixels.
      * @param slowWeight New edge traversal weight inside the slow zone.
      */
-    void applySlowZone(Vector2 center, float radius, float slowWeight = 5.0f);
+    void applySlowZone(Vector2 center, float radiusX, float radiusY, float slowWeight = 5.0f);
 
     /**
      * @brief Places @p count barricades via recursive backtracking without sealing off any spawn path.
@@ -129,6 +139,9 @@ public:
     Vector2 getGeneratorPosition() const { return generatorPos_; }
     unsigned int getObjectiveVertex() const { return objectiveVertex_; }
     bool hasSlowZones() const { return hasSlowZones_; }
+    bool isVertexBlocked(unsigned int vertexId) const {
+        return vertexId < blockedMask_.getSize() ? blockedMask_[vertexId] : false;
+    }
     const dsa::DynamicSafeArray<unsigned int>& getSpawnVertices() const { return spawnVertices_; }
     const dsa::DynamicSafeArray<TowerPad>& getTowerPads() const { return towerPads_; }
     const dsa::Graph<TileNode>& getNavGraph() const { return navGraph_; }
@@ -137,7 +150,7 @@ private:
     static Texture2D loadMapTexture(const char* relativePath);
     void buildStage1GraphAndPads();
     void buildStage2GraphAndPads();
-    void addPad(Vector2 center);
+    void addPad(Vector2 center, bool isSpecial = false, int bonusCost = 0, float rangeMult = 1.0f, float speedMult = 1.0f);
     void connectNodes(unsigned int a, unsigned int b);
 
     StageId currentStage_{StageId::Stage1Gate};

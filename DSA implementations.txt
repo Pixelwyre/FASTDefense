@@ -120,15 +120,18 @@ PART 1 — CUSTOM DATA STRUCTURES (WHERE & WHY EACH IS USED)
 
    Exact Places Used in the Game:
    a) src/logic/systems/WaveManager.h & WaveManager.cpp:
-      - `spawnQueue_` (Queue<EnemySpawnInfo>): `loadStageWaves()` enqueues all
-        wave groups for Stage 1 (3 waves) and Stage 2 (4 waves). Every frame in
-        `WaveManager::update()`, a timer counts down against
-        `spawnQueue_.front().delayBeforeSpawn`; when ready, the entry is dequeued
-        and spawned onto its lane.
-      - `WaveManager::isStageCleared()` checks `spawnQueue_.empty() &&
-        activeEnemies_.empty()`—guarding against calling `front()` or
-        `dequeue()` on an empty queue and safely triggering the Intermission or
-        Victory transition.
+      - `spawnQueue_` (Queue<EnemySpawnInfo>): `loadStageWaves()` and
+        `enqueueWave()` push progressively harder endless waves (non-linear
+        Normal, Strider, and Juggernaut swarm counts, reinforced Boss
+        Juggernauts from Wave 3 onward dealing 5 breach lives, tighter spawn
+        cadences, and compounding HP/speed scaling) until the gate or CS
+        Building falls. Every frame in `WaveManager::update()`, a timer counts
+        down against `spawnQueue_.front().delayBeforeSpawn`; when ready, the
+        entry is dequeued and spawned onto its lane.
+      - When `spawnQueue_.empty() && activeEnemies_.empty()`, `WaveManager::update()`
+        grants wave-clear bonus gold and automatically enqueues the next
+        escalating wave into `spawnQueue_`—guarding against calling `front()`
+        or `dequeue()` on an empty queue.
    b) src/logic/dsa/algorithms/Algos.h:
       - Inside `bfs()`, `hasUnblockedPath()`, and `bfsShortestPath()` to explore
         graph vertices strictly in level-by-level breadth-first order.
@@ -226,14 +229,12 @@ PART 1 — CUSTOM DATA STRUCTURES (WHERE & WHY EACH IS USED)
       - Models the walkable campus layout strictly on paved paths for Stage 1
         (19 waypoints connecting left/right asphalt road spawns along the bottom
         highway and through the curb opening up the central red-brick walkway
-        with inner-brick sub-lanes to the Main Gate) and Stage 2 (22 waypoints
-        connecting 3 breach points along the tuff-paver plaza, parallel
-        inner-plaza lanes, left paved sidewalk strip, and top-right brick
-        corridor through the arch to the CS Building stairs).
-      - Main paved walkways carry `baseWeight = 1.0f`; alternate parallel
-        inner-brick/sidewalk lanes carry `1.2f`–`1.35f`; placing an Ice Tower
-        calls `navGraph_.setEdgeWeight(u, v, 5.0f)` inside its radius so enemies
-        dynamically reroute onto un-iced lanes around slow zones.
+        with 3 parallel inner-brick lanes to the Main Gate) and Stage 2 (13
+        waypoints along the single bottom breached-gate entrance up the wide
+        tuff-paver plaza with 3 parallel plaza lanes to the CS Building stairs).
+      - Paved roads carry `baseWeight = 1.0f`; placing an Ice Tower calls
+        `navGraph_.setEdgeWeight(u, v, 5.0f)` inside its elliptical radius so
+        enemies dynamically reroute onto un-iced lanes around slow zones.
    b) src/logic/systems/PowerGrid.h & PowerGrid.cpp (`powerGraph_`):
       - Models the electrical network: Vertex 0 is the stage's Power Generator,
         and Vertices 1..k are built towers, connected with undirected edges
@@ -268,15 +269,15 @@ PART 2 — ALGORITHMS USED (HOW THEY WORK IN FAST DEFENSE)
    Where Used: GridMap::computePathDijkstra(), WaveManager::update(), GameState::rebuildSlowZonesAndReroute()
 
    How it works in-game (BFS vs. Dijkstra Comparison for CLO-3):
-   Unlike uniform roads, our navigation graph assigns slightly higher traversal
-   costs to secondary parallel lanes (`1.2`–`1.35`) than the central spine (`1.0`).
-   Furthermore, whenever the player places an Ice Tower, `applySlowZone()` raises
-   nearby road edge weights to `5.0`. BFS ignores edge weights and would blindly
-   walk enemies straight through a slow zone. Dijkstra's algorithm uses our
-   Min-Heap `PriorityQueue` to always expand the lowest-cumulative-cost vertex
-   next (skipping stale heap entries via `if (curr.dist > dist[curr.vertex]) continue;`).
+   Unlike unweighted BFS, whenever the player places an Ice Tower,
+   `applySlowZone()` raises nearby road edge weights inside its oval radius
+   to `5.0`, and Stage 2 spawns route around roadblock barricades along the
+   multi-lane tuff-paver plaza. BFS ignores edge weights and would blindly walk
+   enemies straight through a slow zone. Dijkstra's algorithm uses our Min-Heap
+   `PriorityQueue` to always expand the lowest-cumulative-cost vertex next
+   (skipping stale heap entries via `if (curr.dist > dist[curr.vertex]) continue;`).
    As a result, newly spawned and live enemies automatically weave onto parallel
-   un-iced lanes when the main walkway is heavily slowed!
+   un-iced lanes across the tuff paver!
 
    Complexity: Time O((V + E) log V), Space O(V + E).
 
@@ -317,15 +318,14 @@ PART 2 — ALGORITHMS USED (HOW THEY WORK IN FAST DEFENSE)
    tiles could accidentally seal off one of the 3 entry gates from the CS
    Building stairs.
    `placeBarricadesBacktrack()` tries placing a barricade on candidate cell `i`,
-   then calls `hasUnblockedPath()` (BFS) from *every* spawn point (`spawnGateMain`,
-   `spawnGateLeft`, `spawnArchRight`) to the CS Building stairs.
-   - In Stage 2, candidate 0 is `plazaCross` (the critical choke where the
-     top-right arch lane merges). Blocking it cuts off `spawnArchRight` and
-     `spawnGateMain`, so `hasUnblockedPath()` returns `false` and the function
-     **backtracks** (`blocked[cell] = false;`). Candidate 2 (`sideStripMid`)
-     likewise would seal `spawnGateLeft`, so it is also rolled back, leaving
-     2 safe campus barricades on the central plaza (`plaza2` and `plazaL2`)
-     while keeping `plazaR1..R3` and all 3 spawn paths open.
+   then calls `hasUnblockedPath()` (BFS) from the bottom breached-gate spawn
+   (`spawnGateMain`) to the CS Building stairs (`csStairsGoal`).
+   - In Stage 2, candidate 0 is `plazaCross` (the critical choke where the plaza
+     turns toward the stairs). Blocking it cuts off `spawnGateMain`, so
+     `hasUnblockedPath()` returns `false` and the function **backtracks**
+     (`blocked[cell] = false;`), moving on to safely place 2 stylized hazard
+     roadblocks on `plaza2` and `plazaL2` while keeping the right tuff-paver
+     lane (`plazaR1..R3`) completely open.
 
    Complexity: Time O(b^k * (V + E)) worst-case where k is barricades placed; Space O(k + V).
 
@@ -349,9 +349,10 @@ PART 2 — ALGORITHMS USED (HOW THEY WORK IN FAST DEFENSE)
 ================================================================================
 PART 3 — DEFENSIVE EDGE-CASE CHECKLIST (FOR VIVA)
 ================================================================================
-1. Empty Queue Transition: `WaveManager::isStageCleared()` checks
-   `spawnQueue_.empty() && activeEnemies_.empty()` before advancing to
-   Intermission/Victory; `Queue::front()`/`dequeue()` guard against empty calls.
+1. Empty Queue Guard: `WaveManager::update()` checks `spawnQueue_.empty()`
+   before calling `front()`/`dequeue()` and safely enqueues the next endless
+   wave once `activeEnemies_.empty()` as well (while `GameState::update()`
+   advances Stage 1 -> Stage 2 Intermission when `playerLives_ <= 0`).
 2. Simultaneous AoE Enemy Deaths: When an Artillery shell damages multiple
    enemies, `GameState::updateEnemies()` caches the next node via
    `node = activeEnemies_.removeNode(node)` and clears `Projectile::target_`

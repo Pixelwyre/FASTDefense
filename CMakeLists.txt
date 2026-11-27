@@ -22,6 +22,8 @@ find_package(raylib CONFIG REQUIRED)
 
 add_executable(FASTDefense
     src/main.cpp
+    src/audio/AudioManager.h
+    src/audio/AudioManager.cpp
     src/ui/GameWindow.h
     src/ui/GameWindow.cpp
     src/ui/MainMenu.h
