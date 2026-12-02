@@ -1,0 +1,399 @@
+================================================================================
+FAST DEFENSE - INDIVIDUAL VIVA GUIDE: MUHAMMAD ROHAIL ARSALAN (25K-0804)
+================================================================================
+Course: CS2001 - Data Structures (Section BCS-3A, Group 21)
+Campus: NUCES-FAST, Karachi
+Your Assigned Role:
+  Core Linear Data Structures (DynamicSafeArray, DoublyLinkedList, Queue, Stack)
+  + Overall Game Flow (2-Stage Finite State Machine, WaveManager FIFO Spawning,
+  Stack-based Undo, and Entity Cleanup / Memory Safety)
+
+NOTE: Read PART A first (takes ~2 minutes) so you can explain the whole project
+and answer cross-questions on Sameer's and Shayan's parts. Then master PART B
+for strict line-by-line viva grilling on YOUR own code.
+
+================================================================================
+PART A - QUICK PROJECT & TEAM SUMMARY (READ THIS FIRST)
+================================================================================
+
+1. 60-SECOND PROJECT PITCH (FOR ANY EXAMINER)
+--------------------------------------------------------------------------------
+FAST Defense is a 2-stage 2.5D Tower Defense game built in C++20 and raylib
+under one strict CS2001 rule: ZERO C++ STL containers (no std::vector,
+std::list, std::queue, std::stack, std::priority_queue, std::map, or std::set).
+Every core gameplay mechanic is powered by 6 custom template data structures
+in src/logic/dsa/structures/ and 5 custom algorithms in
+src/logic/dsa/algorithms/Algos.h.
+
+Enemies invade across two NUCES-FAST Karachi stages:
+- Stage 1 (Main Gate): 19-node road + central brick walkway graph, 15 pads
+  (including 2 golden +$60 Special Plates), dual left/right spawns.
+- 90s Intermission -> Stage 2 (Campus Courtyard): 13-node single-gate plaza
+  graph, 14 pads, and 2 roadblocks placed via recursive backtracking.
+
+2. WHO DID WHAT (SHORT SUMMARY OF ALL 3 TEAMMATES)
+--------------------------------------------------------------------------------
+[YOUR PART] Muhammad Rohail Arsalan (25K-0804) - Linear DS & Game Flow:
+  - DynamicSafeArray<T>: Move-only bounds-checked dynamic array (10 init cap,
+    2x doubling) for pads, enemy waypoints, MST wires, render list, heap, graph.
+  - DoublyLinkedList<T>: Head/tail linked list with O(1) removeNode(Node*) for
+    live enemies, projectiles, visual effects, plus backing Queue & Stack.
+  - Queue<T> & Stack<T>: FIFO endless wave queue + BFS frontier; LIFO [Z] Undo
+    tower refund stack + path reversal in BFS/Dijkstra.
+  - Game Flow & Memory Safety: 8-phase FSM (Loading -> MainMenu / About ->
+    Stage1Gate -> 90s Intermission -> Stage2Campus -> Defeat/Victory) and
+    cleanupActiveStageEntities() + safe O(1) mid-frame entity deletion.
+
+[TEAMMATE] Muhammad Sameer Adnan (25K-0600) - Non-Linear DS, Algorithms & Combat:
+  - BinaryHeap<T, MinHeap> & PriorityQueue<T, MinHeap>: Template Max/Min heap
+    supporting Tower target selection (Max-Heap) and Dijkstra/Prim (Min-Heap).
+  - Graph<T>: Weighted adjacency list built on DynamicSafeArray for campus
+    roads (with dynamic setEdgeWeight) and PowerGrid distance graph.
+  - 5 Algorithms in Algos.h: BFS (bfsShortestPath, hasUnblockedPath), Dijkstra
+    (reroutes around Ice slow zones weight 5.0), Prim's MST (shortest tower
+    power cables from Generator 0 with no DSU needed), Recursive Backtracking
+    (places 2 Stage 2 barricades with rollback), Stable Merge Sort (Painter's
+    Algorithm Y-depth draw order).
+  - Core combat loop (towers firing, splash/slow/stun projectiles) & audio/build.
+
+[TEAMMATE] Muhammad Shayan Asim (25K-0557) - DSA Architecture & 2.5D Visuals:
+  - DSA Planning & Selection (CLO-3 / CLO-4): Chose which structure/algorithm
+    fits each game system and designed SmartRisk scoring (<320px gate surge +
+    sqrt(HP) + boss bonus + Ice/Tesla un-CC'd ccTier spread) and Special Plates
+    (+$60, +35% range & attack speed).
+  - 2.5D Isometric Assets & Mapping: Custom campus maps, sprites, 1.45:1 oval
+    range math, 1920x1080 pad/road node coordinates, multi-lane paver spread.
+  - HUD & UI Layout: Sleek 1920x1080 HUD with 75%->100% predictive opacity,
+    hover wire/cost preview, Priority Inspector, and About/Loading polish.
+
+3. MASTER CHEAT SHEET (ALL 6 STRUCTURES & 5 ALGORITHMS)
+--------------------------------------------------------------------------------
+Structure / Algo      | Owner  | Primary File(s)              | Big-O
+----------------------+--------+------------------------------+-----------------
+DynamicSafeArray<T>   | Rohail | DynamicSafeArray.h / .tpp    | O(1) index/amort
+DoublyLinkedList<T>   | Rohail | DoublyLinkedList.h / .tpp    | O(1) removeNode
+Queue<T>              | Rohail | Queue.h                      | O(1) enq/deq/top
+Stack<T>              | Rohail | Stack.h                      | O(1) push/pop
+BinaryHeap / PQ       | Sameer | BinaryHeap.h, PriorityQueue  | O(log N) push/pop
+Graph<T>              | Sameer | Graph.h                      | O(V+E) space
+BFS                   | Sameer | Algos.h -> bfsShortestPath   | O(V + E)
+Dijkstra              | Sameer | Algos.h -> dijkstraShortest  | O((V+E) log V)
+Prim's MST            | Sameer | Algos.h -> primMSTEdges      | O((V+E) log V)
+Recursive Backtrack   | Sameer | Algos.h -> placeBarricades   | O(b^k * (V+E))
+Stable Merge Sort     | Sameer | Algos.h -> mergeSort         | O(N log N)
+
+================================================================================
+PART B - YOUR DEEP VIVA MASTERY (ROHAIL: LINEAR DS + GAME FLOW)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. DEEP WALKTHROUGH OF EVERYTHING YOU OWN
+--------------------------------------------------------------------------------
+
+(A) DynamicSafeArray<T> (src/logic/dsa/structures/DynamicSafeArray.h & .tpp)
+- Raw pointers: T* data, unsigned int size, unsigned int capacity (default 10).
+- Copy constructor & copy assignment are explicitly DELETED (= delete) on lines
+  36-37 to enforce move-only ownership and forbid accidental shallow copies.
+- Move constructor/assignment transfer data/size/capacity and null out other.
+- Both at(idx) and operator[](idx) check if (idx >= size) and throw
+  std::out_of_range - zero silent out-of-bounds bugs.
+- resize(newCap) allocates new T[newCap], uses std::move(data[i]) for each old
+  element, deletes old data[], and swaps pointers.
+- Where used:
+  1. GridMap: towerPads_ (15 Stage 1 / 14 Stage 2 pads), blockedMask_, spawns,
+     barricadeCandidates_.
+  2. Enemy: path_ (vertex IDs) and waypoints_ (world Vector2s).
+  3. PowerGrid: activeWires_ (MST segments drawn each frame).
+  4. GameState::render(): per-frame renderList passed into mergeSort().
+  5. Inside Sameer's BinaryHeap<T> and Graph<T> (adj list of lists!).
+
+(B) DoublyLinkedList<T> (src/logic/dsa/structures/DoublyLinkedList.h & .tpp)
+- Stores Node* head, Node* tail, unsigned int size; copy ctor/assign deleted.
+- Each Node holds { T data; Node* prev; Node* next; }.
+- Supports O(1) push_front, push_back, pop_front, pop_back.
+- Key viva star method: Node* removeNode(Node* node) (DoublyLinkedList.tpp:25):
+  Saves Node* nextNode = node->next, stitches node->prev and node->next (or
+  updates head/tail at boundaries), deletes node, decrements size, and returns
+  nextNode so caller loops can keep iterating in O(1) without losing their place.
+- Smart bidirectional at(index) (.tpp:84-94): if index < size/2, walks forward
+  from head; otherwise walks backward from tail.
+- Where used:
+  1. GameState: activeEnemies_, activeProjectiles_, visualEffects_.
+  2. Backing storage inside Queue<T> and Stack<T>.
+
+(C) Queue<T> (src/logic/dsa/structures/Queue.h)
+- Wraps DoublyLinkedList<T> list;
+- enqueue(val) -> list.push_back(val) [O(1)]
+- dequeue() -> list.pop_front() [O(1)]
+- front() -> checks list.empty(), returns list.at(0) [O(1) because index 0!]
+- Used in:
+  1. WaveManager::spawnQueue_ (Queue<EnemySpawnInfo>): feeds infinite waves in
+     strict FIFO arrival order. Enqueues interleaved Stage 1 left/right groups
+     or Stage 2 single-gate groups. When spawnQueue_.empty() and activeEnemies_
+     is empty, awards clear gold (40 + wave * 10) and queues next harder wave.
+  2. Sameer's Algos.h: BFS level-order queue in bfsShortestPath/hasUnblockedPath.
+
+(D) Stack<T> (src/logic/dsa/structures/Stack.h)
+- Wraps DoublyLinkedList<T> list;
+- push(val) -> list.push_back(val) [O(1)]
+- pop() -> checks list.empty(), calls list.pop_back() [O(1)]
+- top() -> checks list.empty(), returns list.at(list.getSize() - 1) [O(1)! Why?
+  Because in DoublyLinkedList::at(), size - 1 >= size/2 triggers the tail branch
+  and returns tail->data immediately on the 0th loop step!]
+- Used in:
+  1. UndoManager::undoStack_ (Stack<PlacementRecord>): Every build records
+     { padId, towerType, goldSpent, powerNodeId }. Pressing [Z] pops the top
+     record, deletes pad->tower, resets pad->occupied = false, calls
+     powerGrid.removeLastTowerNode() (rebuilds MST wires), and refunds exact
+     goldSpent (Base + Special Plate bonus + MST wire cost).
+  2. Algos.h: Reverses goal-to-start parent[] trace back to start-to-goal.
+
+(E) 2-Stage Finite State Machine & Memory Lifecycle (GameStageState.h & GameState.cpp)
+- GameplayPhase enum (8 states):
+  Loading -> MainMenu <-> About
+          -> Stage1Gate (lives <= 0 triggers IntermissionToStage2, NOT defeat!)
+          -> IntermissionToStage2 (90s timer, +280 gold, lives reset to 20,
+             loads Stage 2 courtyard & backtracked barricades)
+          -> Stage2Campus (lives <= 0 triggers GameOverDefeat; wave loop is
+             endless survival, with Restart / Main Menu actions)
+          -> GameOverVictory / GameOverDefeat
+- Loading screen (GameState.cpp:509-563) uses a step state machine
+  (loadingStep_ 0..5 + loadingFrameDelay_) so textures & procedural audio load
+  across frames while rendering the progress bar cleanly at 60 FPS.
+- Memory safety: cleanupActiveStageEntities() (GameState.cpp:51-73) manually
+  deletes every Enemy* in activeEnemies_, every Projectile* in activeProjectiles_,
+  and every Tower* on occupied pads before clearing containers.
+
+--------------------------------------------------------------------------------
+2. "IF WE REPLACED X WITH Y, WHAT WOULD HAPPEN?" DRILLS
+--------------------------------------------------------------------------------
+
+Q1: What if we replaced DoublyLinkedList<Enemy*> with DynamicSafeArray<Enemy*>
+    for activeEnemies_?
+A: Removing a dead enemy in the middle of the list drops from O(1) to O(N)
+   because every element after it must shift left. Worse, during iteration when
+   an Artillery shell kills 4 enemies in one frame, shifting indices invalidates
+   the loop index unless you carefully step backward or re-adjust counters. With
+   DoublyLinkedList::removeNode(node), we unlink in O(1) and get the exact
+   next valid node pointer.
+
+Q2: What if DoublyLinkedList was replaced with a Singly Linked List (only next)?
+A: Three things break immediately:
+   1. O(1) removeNode(Node*) breaks: deleting a middle Enemy* without a prev
+      pointer forces an O(N) scan from head to find its predecessor.
+   2. pop_back() becomes O(N) instead of O(1) because you cannot step back to
+      the second-to-last node without traversing from head.
+   3. Stack<T> built on it breaks O(1) top() & pop(): Stack::top() calls
+      list.at(size - 1) and pop() calls pop_back(), both of which would degrade
+      from O(1) to O(N).
+
+Q3: What if we replaced DynamicSafeArray<TowerPad> with DoublyLinkedList<TowerPad>?
+A: GridMap::getPad(padId) (called on hover, clicks, undo, slow-zone rebuild,
+   and rendering) would degrade from O(1) direct indexing to O(N) traversal.
+   Even more critical: Sameer's BinaryHeap uses DynamicSafeArray so parent =
+   (i - 1)/2 and children = 2*i + 1, 2*i + 2 are O(1). Putting BinaryHeap on a
+   linked list would turn sift_up / sift_down from O(log N) into O(N log N)!
+
+Q4: What if Queue<EnemySpawnInfo> used DynamicSafeArray instead of DoublyLinkedList?
+A: A naive array-backed queue has to pop index 0 (dequeue) by shifting all
+   remaining N - 1 queued enemy spawns left -> O(N) per dequeue instead of O(1).
+   (Unless you build a circular ring buffer with head/tail wraparound, whereas
+   DoublyLinkedList gives O(1) push_back + pop_front with unbounded growth.)
+
+Q5: What if UndoManager used Queue instead of Stack?
+A: Two bugs at once:
+   1. Gameplay bug (FIFO instead of LIFO): Pressing [Z] would delete the FIRST
+      tower you built 10 minutes ago instead of the misclick you just made.
+   2. Structural desync bug: PowerGrid::removeLastTowerNode() removes the LAST
+      vertex added to powerGraph_ (LIFO order). If UndoManager popped the OLDEST
+      tower via a Queue, pad->tower on Pad A would be deleted while PowerGrid
+      removed the power vertex belonging to the NEWEST tower on Pad B!
+
+Q6: What if DynamicSafeArray::resize() grew by capacity + 1 (or +10) instead of
+    doubling (capacity * 2)?
+A: Appending N items would trigger O(N) reallocations and copies. Total cost for
+   N pushes becomes 1 + 2 + ... + N = O(N^2), making amortized push_back O(N)
+   instead of O(1). Doubling guarantees geometric capacity growth, so total copy
+   work across N pushes is < 2N -> amortized O(1) per push_back.
+
+Q7: What if GameState::update() transitioned directly from Stage1Gate to
+    Stage2Campus without GameplayPhase::IntermissionToStage2?
+A: Enemies on Stage 2 would spawn immediately on frame 1 at the breached gate
+   before the player has seen the new courtyard map, seen the 2 backtracked
+   barricades, or spent their +280 gold bonus to place initial defenses around
+   the tuff-paver plaza. Also, if lives hit 0 on Stage 1 and went straight to
+   GameOverDefeat instead of IntermissionToStage2, Stage 2 would be unreachable
+   because Stage 1 waves are endless!
+
+Q8: What if activeEnemies_ stored Enemy objects by value instead of Enemy* pointers?
+A: Polymorphism breaks (object slicing!). Enemy is a base class with subclasses
+   NormalEnemy, StriderEnemy, and JuggernautEnemy (plus Tower has 4 subclasses).
+   Storing by value would slice subclasses into plain Enemy and make Entity*
+   polymorphic renderList pointers invalid whenever a container resizes or moves.
+
+--------------------------------------------------------------------------------
+3. "IF SIR DELETES OR MODIFIES THIS LINE, WHAT HAPPENS?" CODE TRAPS
+--------------------------------------------------------------------------------
+
+[TRAP 1] DynamicSafeArray.h:36-37
+  Code: DynamicSafeArray(const DynamicSafeArray&) = delete;
+        DynamicSafeArray& operator=(const DynamicSafeArray&) = delete;
+  If removed:
+  - Compiler generates a default memberwise shallow copy of raw `T* data`.
+  - If two DynamicSafeArrays ever get copied, both destructors call `delete[]
+    data` on the exact same heap address -> DOUBLE-FREE CRASH (heap corruption).
+
+[TRAP 2] DynamicSafeArray.tpp:34-36 (Move Constructor)
+  Code: other.data = nullptr; other.size = 0; other.capacity = 0;
+  If removed:
+  - After returning a path from `bfsShortestPath()` or passing waypoints into
+    `Enemy::setPath(std::move(...))`, the temporary `other` still holds the
+    moved `data` pointer. When `other` goes out of scope, `~DynamicSafeArray()`
+    deletes `data` out from under the living `Enemy` -> dangling pointer crash!
+
+[TRAP 3] DynamicSafeArray.tpp:41 (Move Assignment Self-Check)
+  Code: if (this != &other) { delete[] data; ... }
+  If removed:
+  - On self-move (`arr = std::move(arr)`), `delete[] data` destroys the array's
+    own buffer first, then tries to read/copy cleared fields -> use-after-free.
+
+[TRAP 4] DynamicSafeArray.tpp:102 (Zero-Capacity Guard in push_back)
+  Code: if (size >= capacity) { resize(capacity == 0 ? 1 : capacity * 2); }
+  If changed to `resize(capacity * 2);`:
+  - Any array constructed with `initCap = 0` OR left with `capacity = 0` after
+    being moved-from has `0 * 2 = 0`. `resize(0)` allocates `new T[0]`, then
+    `data[size++] = val` writes out of bounds -> immediate heap corruption!
+
+[TRAP 5] DynamicSafeArray.tpp:142 (std::move inside resize)
+  Code: newData[i] = std::move(data[i]);
+  If changed to `newData[i] = data[i];`:
+  - COMPILE ERROR! Because `Graph<T>` stores `DynamicSafeArray<DynamicSafeArray<Edge>>`,
+    and copy assignment on `DynamicSafeArray` is `= delete`. Without `std::move`,
+    resizing the graph's adjacency table refuses to compile.
+
+[TRAP 6] DynamicSafeArray.tpp:144 (Freeing Old Buffer in resize)
+  Code: delete[] data;
+  If removed:
+  - Every capacity doubling leaks the entire previous heap array forever.
+
+[TRAP 7] DoublyLinkedList.tpp:27 (Saving nextNode BEFORE delete)
+  Code: Node* nextNode = node->next;
+        ...
+        delete node;
+        --size;
+        return nextNode;
+  If `return node->next;` was done after `delete node;` (removing line 27):
+  - Classic USE-AFTER-FREE! Reading `node->next` after freeing `node` crashes
+    or jumps to garbage memory in `updateEnemies()` / `updateProjectiles()`.
+
+[TRAP 8] DoublyLinkedList.tpp:30-31 and 35-36 (Boundary Stitching in removeNode)
+  Code: if (node->prev) { node->prev->next = node->next; } else { head = node->next; }
+        if (node->next) { node->next->prev = node->prev; } else { tail = node->prev; }
+  If those `else` branches are removed:
+  - Deleting the first or last enemy leaves `head` or `tail` pointing to freed
+    memory. Next render frame or `clear()` reads a dangling pointer and crashes.
+
+[TRAP 9] DoublyLinkedList.tpp:47 and 56 (Empty-List Insert in push_front / push_back)
+  Code: push_front: if (head) head->prev = node; else tail = node;
+        push_back:  if (tail) tail->next = node; else head = node;
+  If `else head = node;` is removed from `push_back`:
+  - Pushing the first enemy into an empty `activeEnemies_` sets `tail = node`
+    but leaves `head = nullptr`. No enemy ever updates or renders, and `Queue::
+    front()` reads `nullptr`!
+
+[TRAP 10] DoublyLinkedList.tpp:86 (Tail-Half Shortcut in at())
+  Code: if (index < size/2) { ... from head ... }
+        Node* curr = tail; for (unsigned int i = size - 1; i > index; --i) curr = curr->prev;
+  If changed to always walk from `head`:
+  - `Stack::top()` (`Stack.h:43`: `return list.at(list.getSize() - 1);`) stops
+    being O(1) and silently degrades to O(N)! Having the `tail` branch is what
+    keeps `Stack::top()` strictly O(1).
+
+[TRAP 11] GameState.cpp:429-433 (Clearing Dangling Target Pointers)
+  Code: for (auto* pNode = activeProjectiles_.getHead(); pNode != nullptr; pNode = pNode->next) {
+            if (pNode->data && pNode->data->getTarget() == enemy) {
+                pNode->data->clearTarget();
+            }
+        }
+  If removed:
+  - Suppose two towers shoot the same enemy. The first shot kills and deletes
+    `enemy` in `updateEnemies()`. The second projectile is still flying and
+    holds `Enemy* target_` pointing to freed memory. On the next frame,
+    `Projectile::update()` reads `target_->getPosition()` -> USE-AFTER-FREE CRASH!
+
+[TRAP 12] GameState.cpp:436 (Iterator Update on Mid-List Delete)
+  Code: delete enemy;
+        node = activeEnemies_.removeNode(node);
+        continue;
+  If `continue;` is removed (or if someone wrote `removeNode(node); node = node->next;`):
+  - Without `continue;`, line 440 runs `node = node->next` AGAIN, skipping an
+    alive enemy for 1 frame (or crashing if `node` became `nullptr`!). Worse, if
+    you didn't save the return value of `removeNode(node)`, `node` was just
+    deleted, so `node->next` crashes immediately.
+
+[TRAP 13] UndoManager.cpp:18-20 (Empty Undo Stack Guard)
+  Code: if (undoStack_.empty()) { return false; }
+  If removed:
+  - Pressing `[Z]` at the start of the game calls `undoStack_.top()` (`Stack.h:42`),
+    which throws `std::out_of_range("top on empty stack")` and terminates the game.
+
+[TRAP 14] UndoManager.cpp:32 (Synchronizing PowerGrid on Undo)
+  Code: powerGrid.removeLastTowerNode();
+  If removed:
+  - Deleting the tower frees the pad and refunds gold, but leaves a ghost vertex
+    and bright yellow MST wire floating to the empty pad in `PowerGrid`. Worse,
+    the next built tower could wire to that non-existent phantom node!
+
+[TRAP 15] GameState.cpp:52-54 (Deleting Heap Pointers Before List Clear)
+  Code: for (auto* node = activeEnemies_.getHead(); node != nullptr; node = node->next) {
+            delete node->data;
+        }
+        activeEnemies_.clear();
+  If the `delete node->data;` loop is removed:
+  - `DoublyLinkedList::clear()` only deletes its `Node` wrappers, NOT the
+    pointed-to `Enemy` objects (`T = Enemy*`). Transitioning from Stage 1 to
+    Stage 2 or returning to Main Menu would leak every alive Enemy (and Projectile).
+
+--------------------------------------------------------------------------------
+4. STRICT VIVA CURVEBALLS & RAPID-FIRE Q&A
+--------------------------------------------------------------------------------
+
+Q: Your report says Stack::top() is O(1), yet Stack.h calls list.at(list.getSize() - 1).
+   Isn't at() O(N) on a linked list?!
+A: Normally yes, but in DoublyLinkedList.tpp:86 we split at `size / 2`: any
+   index >= size / 2 traverses backward from `tail`. For `index = size - 1`,
+   the loop `for (i = size - 1; i > index; --i)` runs ZERO times and immediately
+   returns `tail->data` -> strictly O(1). Same for Queue::front() calling
+   `list.at(0)` -> `0 < size/2` returns `head->data` on 0 iterations -> O(1).
+
+Q: Why does DynamicSafeArray::clear() say O(1) instead of O(N)?
+A: `DynamicSafeArray::clear()` (`.tpp:124`) only resets `size = 0` without
+   reallocating or destroying elements, so it is O(1). By contrast,
+   `DoublyLinkedList::clear()` (`.tpp:14`) must `delete` every heap node in a
+   while loop, so it is O(N). (Good catch to distinguish the two in viva!)
+
+Q: Why do both Queue and Stack wrap DoublyLinkedList instead of writing separate
+   Node pointers from scratch?
+A: Reusing a single tested DoublyLinkedList eliminates duplicate pointer/memory
+   code and guarantees zero leaks in one destructor (`~DoublyLinkedList()`). Both
+   Queue and Stack act as clean ADT adapters restricting operations to FIFO or
+   LIFO in O(1).
+
+Q: What happens when a player runs out of lives in Stage 1 vs Stage 2?
+A: In `GameState.cpp:677-686`, Stage 1 is a "hold the gate as long as possible"
+   endless defense: when `playerLives_ <= 0` in `Stage1Gate`, the FSM transitions
+   to `IntermissionToStage2` (90s timer, +280 gold, lives restored to 20, Stage 2
+   courtyard loaded). When `playerLives_ <= 0` in `Stage2Campus`, the outer campus
+   is breached and the FSM transitions to `GameOverDefeat`.
+
+Q: Why doesn't the window freeze during the Loading screen?
+A: In `GameState.cpp:509-563`, asset loading is split across `loadingStep_` 0..5
+   with `loadingFrameDelay_ = 1` between heavy steps. That lets `renderLoadingScreen()`
+   redraw the smoothed progress bar (`displayProgress_`), status text, and tips
+   between asset batches so Windows never thinks the app froze.
+
+Q: What stops WaveManager from crashing when `spawnQueue_` becomes empty?
+A: `WaveManager::update()` (`WaveManager.cpp:154-162`) checks `if (spawnQueue_.empty())`
+   first. Only after checking both `spawnQueue_.empty()` AND `activeEnemies.empty()`
+   does it award bonus gold, increment `currentWave_`, and enqueue the next wave.
+================================================================================

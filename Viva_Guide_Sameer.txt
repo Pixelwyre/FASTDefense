@@ -1,0 +1,423 @@
+================================================================================
+FAST DEFENSE - INDIVIDUAL VIVA GUIDE: MUHAMMAD SAMEER ADNAN (25K-0600)
+================================================================================
+Course: CS2001 - Data Structures (Section BCS-3A, Group 21)
+Campus: NUCES-FAST, Karachi
+Your Assigned Role:
+  Non-Linear Data Structures (BinaryHeap / PriorityQueue, Weighted Graph) +
+  All 5 Custom Algorithms (BFS, Dijkstra, Prim's MST, Recursive Backtracking,
+  Stable Merge Sort) + Core Combat Loop, PowerGrid, GridMap Graph & Audio/Build
+
+NOTE: Read PART A first (takes ~2 minutes) for quick refreshers on Rohail's and
+Shayan's pieces if sir cross-questions you. Then use PART B for strict
+line-by-line viva traps across BinaryHeap, PriorityQueue, Graph, Algos.h,
+PowerGrid, GridMap, and Combat.
+
+================================================================================
+PART A - QUICK PROJECT & TEAM SUMMARY (READ THIS FIRST)
+================================================================================
+
+1. 60-SECOND PROJECT PITCH (FOR ANY EXAMINER)
+--------------------------------------------------------------------------------
+FAST Defense is a 2-stage 2.5D Tower Defense game built in C++20 and raylib
+under one strict CS2001 rule: ZERO C++ STL containers (no std::vector,
+std::list, std::queue, std::stack, std::priority_queue, std::map, or std::set).
+Every core gameplay mechanic is powered by 6 custom template data structures
+in src/logic/dsa/structures/ and 5 custom algorithms in
+src/logic/dsa/algorithms/Algos.h.
+
+Enemies invade across two NUCES-FAST Karachi stages:
+- Stage 1 (Main Gate): 19-node road + central red-brick walkway graph, 15 pads
+  (including 2 golden +$60 Special Plates), dual left/right spawns.
+- 90s Intermission -> Stage 2 (Campus Courtyard): 13-node single-gate plaza
+  graph, 14 pads, and 2 roadblocks placed via recursive backtracking.
+
+2. WHO DID WHAT (SHORT SUMMARY OF ALL 3 TEAMMATES)
+--------------------------------------------------------------------------------
+[TEAMMATE] Muhammad Rohail Arsalan (25K-0804) - Linear DS & Game Flow:
+  - DynamicSafeArray<T>: Move-only bounds-checked dynamic array (10 init cap,
+    2x doubling) for pads, enemy waypoints, MST wires, render list, heap, graph.
+  - DoublyLinkedList<T>: Head/tail linked list with O(1) removeNode(Node*) for
+    live enemies, projectiles, visual effects, plus backing Queue & Stack.
+  - Queue<T> & Stack<T>: FIFO endless wave queue + BFS frontier; LIFO [Z] Undo
+    tower refund stack + path reversal in BFS/Dijkstra.
+  - Game Flow & Memory Safety: 8-phase FSM (Loading -> MainMenu / About ->
+    Stage1Gate -> 90s Intermission -> Stage2Campus -> Defeat/Victory) and
+    cleanupActiveStageEntities() + safe O(1) mid-frame entity deletion.
+
+[YOUR PART] Muhammad Sameer Adnan (25K-0600) - Non-Linear DS, Algorithms & Combat:
+  - BinaryHeap<T, MinHeap> & PriorityQueue<T, MinHeap>: Template Max/Min heap
+    on DynamicSafeArray powering Tower targeting (Max-Heap) and Dijkstra/Prim
+    (Min-Heap).
+  - Graph<T>: Weighted adjacency list (`adj`, `vertices`) supporting dynamic
+    `setEdgeWeight()` for Ice slow zones and Euclidean wire weights for PowerGrid.
+  - 5 Algorithms in Algos.h:
+    1. bfsShortestPath() & hasUnblockedPath() [O(V + E)]
+    2. dijkstraShortestPath() [O((V + E) log V)]
+    3. primMSTEdges() [O((V + E) log V), no DSU needed]
+    4. placeBarricadesBacktrack() [O(b^k * (V + E))]
+    5. mergeSort() [O(N log N) stable Painter's Algorithm]
+  - Core combat loop (towers, projectiles, splash/slow/stun, Ice rerouting),
+    PowerGrid/GridMap algorithm wiring, procedural AudioManager & CMake build.
+
+[TEAMMATE] Muhammad Shayan Asim (25K-0557) - DSA Architecture & 2.5D Visuals:
+  - DSA Planning & Selection (CLO-3 / CLO-4): Designed structure-to-mechanic
+    mapping, SmartRisk scoring (<320px gate surge + sqrt(HP) + boss bonus +
+    Ice/Tesla ccTier spread), and Special Plates (+$60, +35% range & speed).
+  - 2.5D Isometric Assets & Mapping: Custom campus maps, sprites, 1.45:1 oval
+    geometry, 1920x1080 coordinates, paver lane spread, and Y-depth anchors.
+  - HUD & UI Layout: 75%->100% predictive opacity HUD, wire/cost hover preview,
+    Priority Inspector, and menu/About UI.
+
+3. MASTER CHEAT SHEET (ALL 6 STRUCTURES & 5 ALGORITHMS)
+--------------------------------------------------------------------------------
+Structure / Algo      | Owner  | Primary File(s)              | Big-O
+----------------------+--------+------------------------------+-----------------
+DynamicSafeArray<T>   | Rohail | DynamicSafeArray.h / .tpp    | O(1) index/amort
+DoublyLinkedList<T>   | Rohail | DoublyLinkedList.h / .tpp    | O(1) removeNode
+Queue<T>              | Rohail | Queue.h                      | O(1) enq/deq/top
+Stack<T>              | Rohail | Stack.h                      | O(1) push/pop
+BinaryHeap / PQ       | Sameer | BinaryHeap.h, PriorityQueue  | O(log N) push/pop
+Graph<T>              | Sameer | Graph.h                      | O(V+E) space
+BFS                   | Sameer | Algos.h -> bfsShortestPath   | O(V + E)
+Dijkstra              | Sameer | Algos.h -> dijkstraShortest  | O((V+E) log V)
+Prim's MST            | Sameer | Algos.h -> primMSTEdges      | O((V+E) log V)
+Recursive Backtrack   | Sameer | Algos.h -> placeBarricades   | O(b^k * (V+E))
+Stable Merge Sort     | Sameer | Algos.h -> mergeSort         | O(N log N)
+
+================================================================================
+PART B - YOUR DEEP VIVA MASTERY (NON-LINEAR DS + ALL 5 ALGORITHMS)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. DEEP WALKTHROUGH OF EVERYTHING YOU OWN
+--------------------------------------------------------------------------------
+
+(A) BinaryHeap<T, MinHeap> & PriorityQueue<T, MinHeap> (BinaryHeap.h, PriorityQueue.h)
+- Stored inside `DynamicSafeArray<T> data` as a 0-indexed complete binary tree:
+  * parent(i) = (i - 1) / 2
+  * left(i)   = 2 * i + 1
+  * right(i)  = 2 * i + 2
+- Compile-time polarity via `if constexpr (MinHeap)` (BinaryHeap.h:22-28):
+  * MinHeap == true: `a < b` means smaller wins (used by Dijkstra & Prim's).
+  * MinHeap == false: `b < a` means larger wins (used by Tower::acquireTarget).
+  NOTE: Both rely ONLY on `operator<` on `T`, so types don't need `operator>`.
+- push(val): append to end (`O(1)` amort) + `sift_up(size - 1)` (`O(log N)`).
+- pop(): check empty, save `data.at(0)`, move last element `data.at(size - 1)`
+  into index 0, `pop_back()`, and `sift_down(0)` if not empty (`O(log N)`).
+- Why PriorityQueue wraps BinaryHeap: clean separation between the abstract
+  interface (`push`, `pop`, `top`, `empty`, `getSize`) and the underlying tree
+  mechanics (`sift_up`, `sift_down`, `data`), matching how `Stack` & `Queue`
+  wrap `DoublyLinkedList`.
+
+(B) Weighted Graph<T> (src/logic/dsa/structures/Graph.h)
+- Adjacency list: `DynamicSafeArray<DynamicSafeArray<Edge>> adj;` paired with
+  `DynamicSafeArray<T> vertices;` and `bool directed;` (`false` by default).
+- Each `Edge` holds `{ unsigned int to; float weight; }`.
+- `addVertex(val)` appends payload and an empty neighbor list -> returns 0-based ID.
+- `addEdge(u, v, weight)` checks bounds, appends `{v, weight}` to `adj[u]`, and
+  if `!directed`, ALSO appends `{u, weight}` to `adj[v]`.
+- `setEdgeWeight(u, v, weight)` updates both directions (`u->v` and `v->u`) in
+  `O(deg(u) + deg(v))` so Ice Tower slow zones (`5.0f`) apply symmetrically.
+- Used in 2 systems:
+  1. `GridMap::navGraph_` (`Graph<TileNode>`): 19 road/brick nodes on Stage 1,
+     13 courtyard/paver nodes on Stage 2. Edge weights dynamically raised to
+     `5.0f` inside active Ice Tower ovals.
+  2. `PowerGrid::powerGraph_` (`Graph<PowerNode>`): Vertex 0 = Generator,
+     Vertices `1..k` = placed towers, fully connected with Euclidean pixel
+     distances so Prim's MST wires every tower with minimum copper cable.
+
+(C) Algorithm 1: BFS - bfsShortestPath() & hasUnblockedPath() (Algos.h:73-120, 330-358)
+- Used on Stage 1 when `grid.hasSlowZones() == false` (all road edges = 1.0f),
+  and inside recursive backtracking (`hasUnblockedPath`) to test connectivity.
+- Uses `Queue<unsigned int>` + `visited[]` + `parent[]` (`-1`), skips
+  `blocked[edge.to]`, stops early as soon as `u == goal`, and reverses `parent[]`
+  using `Stack<unsigned int>` into forward start->goal vertex IDs.
+- Complexity: `O(V + E)` time, `O(V)` space.
+
+(D) Algorithm 2: Dijkstra - dijkstraShortestPath() (Algos.h:167-214)
+- Used whenever any Ice Tower creates slow zones (`weight = 5.0f`) OR on Stage 2.
+- Uses `PriorityQueue<HeapNode, true>` (Min-Heap of `{dist, vertex}`) and lazy
+  deletion (`if (curr.dist > dist[curr.vertex]) continue;`), skipping
+  `blocked[edge.to]` barricades, early exit when `curr.vertex == goal`.
+- When an Ice Tower is placed or undone (`GameState::rebuildSlowZonesAndReroute`),
+  `GridMap::resetSlowZones()` restores base `1.0f` weights, re-applies `5.0f` on
+  all active Ice ovals, and reroutes EVERY living enemy from its next waypoint
+  (`getCurrentWaypointVertex()`).
+- Complexity: `O((V + E) log V)` time, `O(V + E)` space.
+
+(E) Algorithm 3: Prim's MST - primMSTEdges() (Algos.h:291-318) & PowerGrid.cpp
+- Starts at `root = 0` (Generator) with `inTree(n, false)` and Min-Heap
+  `PriorityQueue<PrimEdgeCandidate, true>`.
+- Pops minimum-weight edge candidate; if `inTree[curr.vertex]` is already true,
+  skips it (prevents cycles without needing Disjoint Set Union!). Marks vertex in
+  tree, records `MSTEdge{parent, vertex, weight}`, pushes edges to unvisited
+  neighbors.
+- `PowerGrid::previewPlacement()` runs in `O(V)` on mouse hover by finding the
+  nearest existing node to `candidatePos` (because by Prim's cut property, a new
+  leaf's initial edge to the existing MST is the minimum distance to any node in
+  the tree!). Upon click placement, `addTowerNode()` adds all `i < newId` edges
+  and calls `rebuildMST()` in `O((V + E) log V)` to handle re-routing when a new
+  middle tower bridges earlier towers more cheaply.
+
+(F) Algorithm 4: Recursive Backtracking - placeBarricadesBacktrack() (Algos.h:373-415)
+- Runs on Stage 2 startup (`GridMap::buildStage2GraphAndPads() -> placeBarricades(2)`).
+- Tries candidate cells in order: `{ plazaCross, plaza2, plazaL2, plazaR2 }`.
+- Skips spawn/goal endpoints, speculatively sets `blocked[cell] = true`, checks
+  `hasUnblockedPath(adj, blocked, s, goal)` for ALL spawns in `spawns`.
+- Candidate 0 (`plazaCross`) fails `hasUnblockedPath`, so line 411 BACKTRACKS
+  (`blocked[plazaCross] = false;`) and skips to next candidate. `plaza2` and
+  `plazaL2` succeed while leaving `plazaR1->plazaR2->plazaR3` open!
+- Complexity: `O(b^k * (V + E))` worst-case time, `O(k + V)` space.
+
+(G) Algorithm 5: Stable Merge Sort - mergeSort() (Algos.h:419-490)
+- Top-level allocates one `scratch` buffer `DynamicSafeArray<T>(n, T{})`, runs
+  divide-and-conquer `mergeSortRange`, and merges using `!comp(scratch[j],
+  scratch[i])` so equal elements preserve left-first relative order (STABLE).
+- Called every frame in `GameState::render()` (`GameState.cpp:849`) on all towers
+  + active enemies by `sortY`. Guarantees `O(N log N)` worst case and zero flicker.
+
+--------------------------------------------------------------------------------
+2. "IF WE REPLACED X WITH Y, WHAT WOULD HAPPEN?" DRILLS
+--------------------------------------------------------------------------------
+
+Q1: What if we replaced our Adjacency List Graph with an Adjacency Matrix?
+A: Memory jumps from `O(V + E)` to `O(V^2)`. Every BFS/Dijkstra neighbor scan
+   would have to check all `V` columns per vertex (`O(V^2)` total), wasting work
+   on our sparse campus maps (Stage 1 has 19 vertices with max degree ~4).
+   Also `DynamicSafeArray<Edge>` edge-list iteration stays clean and extensible.
+
+Q2: What if we used BFS instead of Dijkstra even when Ice Towers are active?
+A: BFS ignores edge weights (treats `weight = 5.0f` the same as `1.0f`). Enemies
+   would take whatever road has the fewest hops and march straight through heavy
+   Ice Tower slow zones instead of taking the faster un-iced parallel brick lane!
+
+Q3: What if we used Dijkstra everywhere and deleted BFS?
+A: On unweighted (`1.0f`) edges, Dijkstra gives the same path length as BFS,
+   EXCEPT Dijkstra pays `O((V + E) log V)` heap push/pop overhead instead of
+   `O(V + E)` plain FIFO queue operations. Also BFS is cleaner inside
+   `placeBarricadesBacktrack()` (`hasUnblockedPath`) since barricades are binary
+   blocked/unblocked checks, not weighted costs.
+
+Q4: Can Dijkstra handle negative edge weights (e.g., speed-boost tiles = -2.0)?
+    What if we replaced it with Bellman-Ford?
+A: NO! Dijkstra assumes once a vertex is popped as minimum distance, no future
+   path through other positive edges can make it shorter. Negative weights break
+   that greedy invariant (and negative cycles loop infinitely). You would need
+   Bellman-Ford at `O(V * E)` instead of `O((V + E) log V)`, or clamp speeds to
+   positive weights < `1.0f` (e.g., `0.5f`) so weights stay strictly positive!
+
+Q5: Why did we use Prim's MST instead of Kruskal's MST for PowerGrid?
+A: PowerGrid connects EVERY tower pair with Euclidean distance -> a dense
+   complete graph (`E = V(V-1)/2`) rooted at Generator Vertex 0. Kruskal's needs
+   us to extract all `E` edges, sort them (`O(E log E)`), AND build/maintain a
+   whole extra Disjoint Set Union (Union-Find) class to detect cycles. Prim's
+   starts directly from Generator 0, reuses our existing Min-Heap `PriorityQueue`,
+   and prevents cycles with a simple `DynamicSafeArray<bool> inTree`!
+
+Q6: What if PriorityQueue used a sorted or unsorted DynamicSafeArray instead of
+    BinaryHeap?
+A: - Unsorted array: `push` is O(1), `pop` / `top` scans N elements -> O(N).
+   - Sorted array: `top` is O(1), `push` shifts elements -> O(N).
+   - Both turn Dijkstra and Prim's from `O((V + E) log V)` into `O(V^2 + E)`,
+     and slow tower targeting `acquireTarget()` from `O(K log K)` to `O(K^2)`.
+
+Q7: What if Merge Sort was replaced by Quick Sort or Heap Sort for renderList?
+A: Two serious problems:
+   1. Stability: Neither standard Quick Sort nor Heap Sort is stable. Two enemies
+      at the exact same Y coordinate (walking side by side) can swap draw order
+      between frames, causing visual z-fighting / sprite flicker!
+   2. Worst-case time: Quick Sort with naive pivot degrades to `O(N^2)` when
+      towers/enemies are already mostly sorted by Y across frames. Merge Sort is
+      strictly `O(N log N)` worst-case and stable.
+
+Q8: What if Stage 2 barricade placement used a greedy loop instead of
+    Recursive Backtracking?
+A: Candidate 0 is `plazaCross` (the mandatory bridge before the stairs). A greedy
+   algorithm without backtracking would either block `plazaCross` and soft-lock
+   the game, or if it skipped invalid cells without recursion, it wouldn't try
+   combinatorial choices when placing `k > 1` interdependent obstacles across
+   converging lanes (e.g., blocking both `plazaL` and `plazaR` while `plaza2`
+   is already blocked). Backtracking guarantees `k` non-blocking barricades if
+   any valid combination exists.
+
+Q9: What if PriorityQueue wasn't a separate wrapper class over BinaryHeap?
+A: Programmatically they have the same Big-O, because `PriorityQueue` forwards
+   to `BinaryHeap`. Design-wise, `BinaryHeap` is the concrete tree memory layout
+   (`sift_up`, `sift_down`, `data`), while `PriorityQueue` is the clean ADT
+   interface (matching `Stack` & `Queue` wrapping `DoublyLinkedList`) so callers
+   never depend on tree internals.
+
+Q10: What if `MinHeap` template arg in `Tower::acquireTarget()` (`Tower.cpp:163`)
+     was `true` instead of `false`?
+A: That changes Max-Heap to Min-Heap! Towers would pick the candidate with the
+   LOWEST `ccTier` (already slowed/stunned) and LOWEST `priorityScore` (furthest,
+   weakest enemy) instead of highest risk!
+
+--------------------------------------------------------------------------------
+3. "IF SIR DELETES OR MODIFIES THIS LINE, WHAT HAPPENS?" CODE TRAPS
+--------------------------------------------------------------------------------
+
+[TRAP 1] BinaryHeap.h:22-28 (Heap Polarity Comparator)
+  Code: if constexpr (MinHeap) { return a < b; } else { return b < a; }
+  If `MinHeap` branches are swapped or `if constexpr` removed:
+  - Dijkstra & Prim's pick the LONGEST edges/paths (worst paths & maximum wire
+    cost!), while Towers shoot the LOWEST-priority enemy!
+
+[TRAP 2] BinaryHeap.h:37 (Parent Index Formula)
+  Code: unsigned int parent = (i - 1) / 2;
+  If changed to `i / 2` (1-indexed textbook formula on a 0-indexed array!):
+  - Child 2 gets `parent = 2 / 2 = 1` instead of `0`! Left child (1) becomes
+    orphan from right child (2) -> heap invariant completely corrupted!
+
+[TRAP 3] BinaryHeap.h:59-64 (Child Bounds in sift_down)
+  Code: if (left < size && hasHigherPriority(...))
+        if (right < size && hasHigherPriority(...))
+  If `left < size` / `right < size` is removed:
+  - Leaf nodes (`2*i + 1 >= size`) throw `std::out_of_range` on `data.at(left)`
+    during the very first `pop()`.
+
+[TRAP 4] BinaryHeap.h:94-98 (Root Replacement & Sift-Down in pop)
+  Code: data.at(0) = data.at(data.getSize() - 1);
+        data.pop_back();
+        if (!data.empty()) { sift_down(0); }
+  - If `sift_down(0)` is removed: the smallest/last element stays stuck at the
+    root forever! Next `top()` returns completely wrong priority.
+  - If `if (!data.empty())` guard was violated when `sift_down` accessed `0`:
+    Wait - our `sift_down(0)` checks `left < size` where `size = 0`, so guarded;
+    and swapping `data.at(0)` before `pop_back()` handles the 1-element heap
+    cleanly without crashing.
+
+[TRAP 5] Graph.h:61-62 (Undirected Reverse Edge)  <-- FAVORITE EXAMINER CATCH!
+  Code: adj.at(u).push_back({v, weight});
+        if (!directed) adj.at(v).push_back({u, weight});
+  If `if (!directed) adj.at(v).push_back({u, weight});` is deleted:
+  - Look at `PowerGrid.cpp:80`: when adding Tower `newId`, it calls
+    `powerGraph_.addEdge(newId, i, dist)` where `i < newId` (including `i = 0`,
+    the Generator!). Without the reverse edge `i -> newId`, Generator `0` has
+    ZERO outgoing edges! `primMSTEdges(powerGraph_, 0)` finishes after popping 0
+    with NO wires and NO tower can ever be powered!
+
+[TRAP 6] Graph.h:82-89 (Reverse Edge Weight Update)
+  Code: if (!directed) { ... update v -> u ... }
+  If removed:
+  - Ice slow zone weight (`5.0f`) only gets updated on half the adjacency entries,
+    or if edges were added in `(v, u)` direction, Dijkstra ignores slow weight
+    on the reverse direction!
+
+[TRAP 7] Algos.h:100 (Marking Visited on Enqueue in BFS)
+  Code: if (!blocked[edge.to] && !visited[edge.to]) {
+            visited[edge.to] = true;
+            parent[edge.to] = static_cast<int>(u);
+            q.enqueue(edge.to);
+        }
+  If `visited[edge.to] = true;` is moved to right after `q.dequeue()` instead:
+  - The same neighbor vertex reachable from 2 parent nodes at the same BFS level
+    gets pushed into `q` MULTIPLE times, overwriting `parent[]` and causing
+    exponential duplicate work on dense diamond graphs.
+
+[TRAP 8] Algos.h:109-118 (Path Reversal Stack in BFS & Dijkstra)
+  Code: Stack<unsigned int> rev; ... while (!rev.empty()) { path.push_back(rev.top()); rev.pop(); }
+  If removed (pushing directly during `parent[]` walk):
+  - `path[0]` would be the Main Gate goal (`gateGoal`) and `path[last]` would be
+    the Spawn! Enemies would spawn at the gate and walk backward to spawn!
+
+[TRAP 9] Algos.h:187 (Stale Heap Entry Skip in Dijkstra)
+  Code: if (curr.dist > dist[curr.vertex]) continue;
+  If removed:
+  - Because our PQ has no `decrease_key`, shorter paths push duplicate better
+    entries (`HeapNode`) onto the heap. Without this line, outdated worse copies
+    get popped later and unnecessarily scan all outgoing edges again.
+
+[TRAP 10] Algos.h:191 (Blocked Check Inside Dijkstra)
+  Code: if (blocked[edge.to]) continue;
+  If removed:
+  - On Stage 2, Dijkstra only checks `blocked[start] || blocked[goal]` at entry,
+    so enemies would ignore `plaza2` and `plazaL2` roadblocks and walk right
+    through solid hazard barricades!
+
+[TRAP 11] Algos.h:303 (Cycle Prevention in Prim's MST)
+  Code: if (inTree[curr.vertex]) continue;
+  If removed:
+  - Multiple queued edges to the same vertex would all get added to `edges`,
+    creating triangles/cycles in the power grid (> V - 1 wires) and charging the
+    player extra wire cost!
+
+[TRAP 12] Algos.h:411 (The Backtrack Step!)
+  Code: blocked[cell] = false; // backtrack
+  If this single line is deleted:
+  - Candidate 0 is `plazaCross` (mandatory bridge). Setting `blocked[plazaCross]
+    = true` fails `allSpawnsReachGoal`. Without resetting `blocked[plazaCross]
+    = false`, `plazaCross` stays permanently blocked! Every subsequent test fails,
+    `placeBarricadesBacktrack` returns `false`, and Stage 2 spawns with the exit
+    blocked!
+
+[TRAP 13] Algos.h:435 (Merge Sort Stability Condition)
+  Code: if (!comp(scratch[j], scratch[i]))
+  If changed to `if (comp(scratch[j], scratch[i]))` or `if (comp(scratch[i], scratch[j]))`:
+  - First version (`comp(j, i)`) reverses the entire sort order (upside down!).
+  - Second version (`comp(i, j)`) breaks tie-breaking! When `i` and `j` have
+    equal `sortY`, `comp(i, j)` (`a < b`) is false, so it takes `scratch[j]`
+    from the RIGHT half before `scratch[i]` from the LEFT half -> UNSTABLE sort!
+
+[TRAP 14] Algos.h:456 (Base Case in mergeSortRange)
+  Code: if (left >= right) return;
+  If removed or changed to `if (left == right)`:
+  - Infinite recursion when `left > right` (or on empty ranges), crashing with
+    Stack Overflow on frame 1!
+
+[TRAP 15] Algos.h:457 (Overflow-Safe Midpoint)
+  Code: unsigned int mid = left + (right - left) / 2;
+  If sir asks why not `(left + right) / 2`:
+  - `(left + right)` can overflow `unsigned int` on huge arrays; `left + (right
+    - left) / 2` never overflows.
+
+[TRAP 16] PowerGrid.cpp:89-91 (Protecting Generator Vertex 0 on Undo)
+  Code: if (count <= 1) { return; }
+  If removed:
+  - Calling `removeLastTowerNode()` when only Generator 0 exists would wipe
+    Vertex 0, making `previewPlacement()` return `valid = false` and blocking all
+    future tower placements for the rest of the stage!
+
+--------------------------------------------------------------------------------
+4. STRICT VIVA CURVEBALLS & RAPID-FIRE Q&A
+--------------------------------------------------------------------------------
+
+Q: Why does PowerGrid::previewPlacement() run in O(V) on hover instead of
+   re-running Prim's MST (`O((V + E) log V)`) every mouse movement frame?
+A: By Prim's Cut Property, when you add ONE new vertex `x` connected to every
+   existing node in the current MST, the lightest edge crossing the cut `(MST,
+   {x})` MUST be the shortest edge from `x` to any already-powered node! Scanning
+   all `V` existing nodes gives the exact preview wire & cost in O(V) time
+   without mutating the graph. Then on actual click (`addTowerNode`), we rerun
+   full `primMSTEdges()` in case the new tower bridges earlier towers more cheaply.
+
+Q: Does lazy pushing in Dijkstra (no `decrease_key`) break the `O((V + E) log V)`
+   complexity bound?
+A: No! At most one entry per edge relaxation can sit in the heap, so heap size
+   is at most `E`. Since in any simple graph `E <= V^2`, `log(E) <= log(V^2) =
+   2 log V = O(log V)`. Total time remains `O((V + E) log V)`.
+
+Q: Why allocate `scratch` ONCE at top-level `mergeSort()` (`Algos.h:477`) instead
+   of allocating temporary left/right arrays inside every `mergeRange()` call?
+A: Allocating inside every recursive call performs `O(N)` heap `new[]`/`delete[]`
+   allocations (`O(N log N)` allocation overhead every single frame at 60 FPS!).
+   Allocating ONE `scratch` array of size `N` once at the top keeps space
+   strictly `O(N)` and eliminates allocation churn per frame.
+
+Q: Why does `primMST()` in `Algos.h` work WITHOUT needing a separate DSU /
+   Union-Find class, unlike Kruskal?
+A: `inTree[u]` tracks the single growing component rooted at Vertex 0. Since
+   Prim's only considers edges from `inTree == true` to `inTree == false` (and
+   skips popped vertices already in `inTree` at line 303), every added edge
+   strictly connects a brand-new vertex to the tree - making cycles impossible.
+
+Q: What happens in combat if a projectile kills an enemy, or an Artillery shell
+   splash-kills 4 enemies at once?
+A: In `GameState::updateProjectiles()` (`GameState.cpp:347-356`), splash deals
+   damage to all active enemies within `splashRadius^2`, marking dead ones
+   `active_ = false`. Then `GameState::updateEnemies()` (`GameState.cpp:429-437`)
+   loops once through `activeProjectiles_` to `clearTarget()` on any shot aiming
+   at that dead `Enemy*` (so homing bullets don't crash on freed memory), `delete`s
+   the enemy, and removes its node in O(1) via `activeEnemies_.removeNode(node)`.
+================================================================================

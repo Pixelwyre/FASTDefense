@@ -1,0 +1,362 @@
+================================================================================
+FAST DEFENSE - INDIVIDUAL VIVA GUIDE: MUHAMMAD SHAYAN ASIM (25K-0557)
+================================================================================
+Course: CS2001 - Data Structures (Section BCS-3A, Group 21)
+Campus: NUCES-FAST, Karachi
+Your Assigned Role:
+  DSA Architecture Planning (choosing which data structures & algorithms fit each
+  mechanic, SmartRisk priority rules, CC spreading, and Special Plates) +
+  2.5D Isometric Art Assets, 1920x1080 Coordinate Mapping, and HUD/UI Layout
+
+NOTE: Read PART A first (takes ~2 minutes) so you can explain the whole project
+and answer cross-questions on Sameer's and Rohail's parts. Then master PART B
+for strict viva grilling on YOUR design justifications, math, and UI/map code.
+
+================================================================================
+PART A - QUICK PROJECT & TEAM SUMMARY (READ THIS FIRST)
+================================================================================
+
+1. 60-SECOND PROJECT PITCH (FOR ANY EXAMINER)
+--------------------------------------------------------------------------------
+FAST Defense is a 2-stage 2.5D Tower Defense game built in C++20 and raylib
+under one strict CS2001 rule: ZERO C++ STL containers (no std::vector,
+std::list, std::queue, std::stack, std::priority_queue, std::map, or std::set).
+Every core gameplay mechanic is powered by 6 custom template data structures
+in src/logic/dsa/structures/ and 5 custom algorithms in
+src/logic/dsa/algorithms/Algos.h.
+
+Enemies invade across two NUCES-FAST Karachi stages:
+- Stage 1 (Main Gate): 19-node road + central red-brick walkway graph, 15 pads
+  (including 2 golden +$60 Special Plates), dual left/right spawns.
+- 90s Intermission -> Stage 2 (Campus Courtyard): 13-node single-gate plaza
+  graph, 14 pads, and 2 roadblocks placed via recursive backtracking.
+
+2. WHO DID WHAT (SHORT SUMMARY OF ALL 3 TEAMMATES)
+--------------------------------------------------------------------------------
+[TEAMMATE] Muhammad Rohail Arsalan (25K-0804) - Linear DS & Game Flow:
+  - DynamicSafeArray<T>: Move-only bounds-checked dynamic array (10 init cap,
+    2x doubling) for pads, enemy waypoints, MST wires, render list, heap, graph.
+  - DoublyLinkedList<T>: Head/tail linked list with O(1) removeNode(Node*) for
+    live enemies, projectiles, visual effects, plus backing Queue & Stack.
+  - Queue<T> & Stack<T>: FIFO endless wave queue + BFS frontier; LIFO [Z] Undo
+    tower refund stack + path reversal in BFS/Dijkstra.
+  - Game Flow & Memory Safety: 8-phase FSM (Loading -> MainMenu / About ->
+    Stage1Gate -> 90s Intermission -> Stage2Campus -> Defeat/Victory) and
+    cleanupActiveStageEntities() + safe O(1) mid-frame entity deletion.
+
+[TEAMMATE] Muhammad Sameer Adnan (25K-0600) - Non-Linear DS, Algorithms & Combat:
+  - BinaryHeap<T, MinHeap> & PriorityQueue<T, MinHeap>: Template Max/Min heap
+    supporting Tower target selection (Max-Heap) and Dijkstra/Prim (Min-Heap).
+  - Graph<T>: Weighted adjacency list built on DynamicSafeArray for campus
+    roads (with dynamic setEdgeWeight) and PowerGrid distance graph.
+  - 5 Algorithms in Algos.h: BFS (bfsShortestPath, hasUnblockedPath), Dijkstra
+    (reroutes around Ice slow zones weight 5.0), Prim's MST (shortest tower
+    power cables from Generator 0 with no DSU needed), Recursive Backtracking
+    (places 2 Stage 2 barricades with rollback), Stable Merge Sort (Painter's
+    Algorithm Y-depth draw order).
+  - Core combat loop (towers firing, splash/slow/stun projectiles) & audio/build.
+
+[YOUR PART] Muhammad Shayan Asim (25K-0557) - DSA Architecture & 2.5D Visuals:
+  - DSA Planning & Selection (CLO-3 / CLO-4): Designed the structure-to-mechanic
+    mapping across the game, SmartRisk priority formula (<320px gate surge +
+    sqrt(HP) + boss bonus + Ice/Tesla un-CC'd ccTier), and Special Plates
+    (+$60 surcharge, +35% range & attack speed).
+  - 2.5D Isometric Assets & Coordinate Mapping: Custom campus maps & sprites,
+    1.45:1 oval range geometry, 19-node Stage 1 / 13-node Stage 2 graph coordinates,
+    15/14 pad placements, paver lane spread (applyPaverSpread), and Y-depth anchors.
+  - HUD & UI Layout: Sleek 1920x1080 HUD with 75%->100% predictive hover opacity,
+    live MST wire/gold hover preview, Priority Inspector, and menu/About UI.
+
+3. MASTER CHEAT SHEET (ALL 6 STRUCTURES & 5 ALGORITHMS)
+--------------------------------------------------------------------------------
+Structure / Algo      | Owner  | Primary File(s)              | Big-O
+----------------------+--------+------------------------------+-----------------
+DynamicSafeArray<T>   | Rohail | DynamicSafeArray.h / .tpp    | O(1) index/amort
+DoublyLinkedList<T>   | Rohail | DoublyLinkedList.h / .tpp    | O(1) removeNode
+Queue<T>              | Rohail | Queue.h                      | O(1) enq/deq/top
+Stack<T>              | Rohail | Stack.h                      | O(1) push/pop
+BinaryHeap / PQ       | Sameer | BinaryHeap.h, PriorityQueue  | O(log N) push/pop
+Graph<T>              | Sameer | Graph.h                      | O(V+E) space
+BFS                   | Sameer | Algos.h -> bfsShortestPath   | O(V + E)
+Dijkstra              | Sameer | Algos.h -> dijkstraShortest  | O((V+E) log V)
+Prim's MST            | Sameer | Algos.h -> primMSTEdges      | O((V+E) log V)
+Recursive Backtrack   | Sameer | Algos.h -> placeBarricades   | O(b^k * (V+E))
+Stable Merge Sort     | Sameer | Algos.h -> mergeSort         | O(N log N)
+
+================================================================================
+PART B - YOUR DEEP VIVA MASTERY (DSA ARCHITECTURE + 2.5D SYSTEMS & UI)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. DEEP WALKTHROUGH OF EVERYTHING YOU OWN
+--------------------------------------------------------------------------------
+
+(A) DSA Architecture Justification (Why Every Structure Fits Its Job - CLO-3/CLO-4)
+Your viva strength is explaining WHY each mechanic uses THAT specific structure:
+1. Active Enemies / Projectiles -> DoublyLinkedList (O(1) mid-list delete on
+   simultaneous AoE deaths without shifting) instead of array (O(N) shifts).
+2. Tower Pads / Waypoints -> DynamicSafeArray (O(1) indexed access every frame
+   for pad lookup and waypoint stepping) instead of linked list (O(N) walk).
+3. Wave Spawning -> Queue (exact FIFO spawn timing, O(1) pop_front/enqueue).
+4. Tower Undo -> Stack (exact LIFO reverse-order build undo + PowerGrid sync).
+5. Tower Targeting -> Max-Heap PriorityQueue (extracts highest-threat enemy in
+   O(1) top() using custom operator< on SmartRisk / First / Last / Strong).
+6. Campus Roads & Power Network -> Adjacency-List Graph (sparse 2-4 degree roads
+   use O(V + E) memory; dynamic setEdgeWeight() turns Ice slows into Dijkstra
+   cost 5.0f; PowerGrid uses Euclidean edge weights for Prim's MST).
+7. Draw Ordering in 2.5D -> Stable Merge Sort (guarantees O(N log N) worst case
+   and stability so overlapping enemies/towers at equal Y never flicker).
+
+(B) SmartRisk Priority & CC Spreading (src/logic/entities/Tower.cpp & Tower.h)
+- Four clickable live targeting modes on any placed tower:
+  1. SMART (SmartRisk): computeSmartRiskScore(enemy) sums 5 components:
+     * closenessScore = max(0, 1800 - dist) * 0.14f
+     * breachEmergency = if (dist < 320px): ((320 - dist) / 320)^1.5 * 1400
+     * hpScore = min(260, sqrt(hp) * 7.5f)
+     * dmgScore = breachDamage * 45.0f
+     * typeBonus = Juggernaut 90, Strider 35, Normal 15
+  2. FIRST (ClosestToGoal): score = -distanceToGoal (negative because Max-Heap
+     picks the LARGEST number, so smallest distance = least negative = top!).
+  3. LAST (FurthestFromGoal): score = +distanceToGoal.
+  4. STRONG (HighestHp): score = hp * 10 + breachDamage * 100.
+- CC Spreading (TargetCandidate::ccTier in Tower.cpp:197-203):
+  Operator< checks ccTier FIRST, then priorityScore.
+  * Ice Tower gives ccTier = 1 to un-slowed enemies (`!enemy->isSlowed()`).
+  * Tesla Tower gives ccTier = 1 to un-stunned enemies (`!enemy->isStunned()`).
+  * Safety override (`imminentBreach`): if SmartRisk sees ANY enemy within 130px
+    of the gate, ccTier = 1 even if already slowed/stunned so towers still finish
+    off threats about to leak!
+
+(C) Special Plates, MST Wire Economy & 2.5D Coordinates (GridMap.cpp & WaveManager.cpp)
+- Total placement cost formula:
+    Total Cost = Tower Base Price + Pad Bonus (+$60 on Special Plates)
+                 + floor(min_wire_dist * 0.12)
+- Stage 1 (map_01_campus_gate.png): 19 graph nodes (0..18), Generator at
+  {1255, 195}, 15 stone pads, 2 outer-column Special Plates at {615, 445} and
+  {1315, 445} (+$60 cost, 1.35x range, 1.35x fire speed via fireInterval_ /= 1.35f).
+  Central walkway splits into 3 parallel brick lanes: center (walk1..walk4),
+  left (brickL1..L3 at x=895), right (brickR1..R3 at x=1025) for Dijkstra rerouting.
+- Stage 2 (map_02_campus_courtyard.png): 13 graph nodes (0..12), Generator at
+  {340, 485}, 14 pads, single breached gate spawn {960, 1055} -> 3 parallel
+  tuff-paver lanes (plazaL/center/plazaR) -> topCorridorMid -> csStairsGoal
+  {465, 215}. Backtracking places 2 hazard barricades on plaza2 & plazaL2 after
+  rejecting plazaCross.
+- 2.5D Isometric Oval Range: kOvalHorizontalRatio = 1.45f (`rangeX = rangeY * 1.45f`).
+  Point-in-ellipse test uses normalized equation: (dx/rx)^2 + (dy/ry)^2 <= 1.0f.
+- Multi-lane enemy spread: WaveManager::applyPaverSpread() shifts interior
+  walkway waypoints laterally with 5-slot X offsets clamped safely inside the
+  walkway (875..1045 on Stage 1; 995..1060 on Stage 2 to avoid barricade hits).
+- Depth sorting: Entity::getSortY() gives bottom anchor Y, sorted every frame by
+  mergeSort(renderList) in GameState::render().
+
+(D) HUD & Predictive Opacity UI (src/ui/Hud.h & Hud.cpp, MainMenu.cpp)
+- HUD runs in fixed 1920x1080 virtual coordinates (Viewport.h letterboxes to screen).
+- Predictive Opacity: Top, bottom, and top-right HUD panels stay sleek at 75%
+  opacity (0.75f) so campus art shines through, and smoothly wake to 100% when
+  the cursor approaches/moves near them.
+- `hud_.isMouseOverHud()` blocks map pad clicks whenever clicking UI bars or
+  the Priority Inspector popup.
+
+--------------------------------------------------------------------------------
+2. "IF WE REPLACED X WITH Y, WHAT WOULD HAPPEN?" DRILLS
+--------------------------------------------------------------------------------
+
+Q1: What if SmartRisk was replaced with plain ClosestToGoal (FIRST) or HighestHp
+    (STRONG) as the default tower rule?
+A: Plain FIRST wastes high-damage shots on weak Normal/Strider mobs while a
+   5-breach-damage Boss Juggernaut walks past. Plain STRONG gets tunnel-vision on
+   a tanky Juggernaut far away at spawn while a 10 HP Strider crosses the last
+   50px and leaks a life. SmartRisk combines sqrt(HP), breach damage, and the
+   <320px emergency surge (+1400 pts) so towers do both intelligently.
+
+Q2: What if we removed ccTier from TargetCandidate and sorted only by score?
+A: Ice and Tesla towers would keep shooting the exact same highest-score enemy
+   over and over again, re-applying slow/stun onto an already frozen/stunned
+   unit while nearby enemies walk past at full speed. Separating `ccTier` spreads
+   slows and stuns across the entire wave automatically.
+
+Q3: What if Stage 1 / Stage 2 only had 1 straight lane instead of 3 parallel lanes?
+A: Two algorithms lose their purpose:
+   1. Dijkstra vs BFS becomes meaningless: with only 1 path, raising an edge's
+      weight to 5.0f inside an Ice slow zone cannot reroute enemies anywhere!
+   2. Stage 2 Recursive Backtracking fails: blocking ANY cell on a 1-lane road
+      seals the spawn from the CS stairs, so `placeBarricadesBacktrack(2)` would
+      return false with 0 barricades placed.
+
+Q4: What if tower range used a 1:1 circle instead of the 1.45:1 oval?
+A: Our campus maps use oblique top-down 2.5D projection where horizontal ground
+   distances look wider than vertical depth. A circular screen range looks
+   squashed vertically relative to the isometric brickwork and visually disagrees
+   with how far horizontally a tower covers across parallel lanes.
+
+Q5: What if wire cost used distance straight from Generator 0 instead of Prim's MST
+    surcharge (floor(d_min * 0.12)), or had flat zero wire cost?
+A: Without MST distance cost, pad placement becomes mindless because far pads
+   cost the same as pads near the generator. With Prim's MST (`minDistance` to
+   the nearest already-powered tower), chaining towers forward along the road
+   cuts cable surcharge dramatically - turning graph structure into strategy.
+
+Q6: What if Special Plates were free (bonusCost = 0 instead of +60) with +35% buffs?
+A: Players would ALWAYS rush those 2 pads blindly every game with zero downside.
+   Making Special Plates +$60 creates an interesting early-game choice between
+   affordable chaining vs saving up for a high-DPS Special Plate Artillery/Tesla.
+
+Q7: What if GameState::render() dropped Merge Sort and just drew "all towers first,
+    then all enemies"?
+A: Whenever an enemy walks BEHIND (higher Y = smaller value, i.e., above) a
+   tower sprite on the walkway, drawing all enemies after all towers would make
+   the enemy's boots render ON TOP of the tower's roof, breaking 2.5D depth.
+
+Q8: What if you had to defend why we didn't use Kruskal's MST, Quick Sort, or an
+    Adjacency Matrix?
+A: - Kruskal's vs Prim's: PowerGrid adds towers onto a complete distance graph
+     rooted at Generator 0; Kruskal requires sorting all V^2/2 edges and an extra
+     Disjoint Set Union class, whereas Prim's reuses our Min-Heap directly.
+   - Quick Sort vs Merge Sort: Quick Sort is unstable (sprites at equal Y flicker
+     every frame) and has O(N^2) worst case on nearly sorted lane entities.
+   - Adjacency Matrix vs List: Each campus vertex only has 2-4 road neighbors,
+     so a matrix wastes O(V^2) space and scans all V columns per node.
+
+--------------------------------------------------------------------------------
+3. "IF SIR DELETES OR MODIFIES THIS LINE, WHAT HAPPENS?" CODE TRAPS
+--------------------------------------------------------------------------------
+
+[TRAP 1] Tower.cpp:17-20 (TargetCandidate Comparison Order)
+  Code: if (ccTier != other.ccTier) return ccTier < other.ccTier;
+        return priorityScore < other.priorityScore;
+  If the `ccTier` check is removed or `<` is flipped to `>`:
+  - Removing `ccTier`: Ice/Tesla stop spreading crowd control across un-debuffed
+    enemies. Flipping `<` to `>` turns our Max-Heap upside down so towers shoot
+    the LOWEST-priority target in range!
+
+[TRAP 2] Tower.cpp:30-32 (Gate Breach Emergency Surge)
+  Code: if (dist < 320.0f) {
+            breachEmergency = std::pow((320.0f - dist) / 320.0f, 1.5f) * 1400.0f;
+        }
+  If removed:
+  - `hpScore + dmgScore + typeBonus` for a Juggernaut far back can still exceed
+    `closenessScore` (~252 max), so towers let a nearly-dead Strider leak into
+    the Main Gate while shooting a full-HP tank behind it.
+
+[TRAP 3] Tower.cpp:34 (Square-Root Cap on HP Score)
+  Code: const float hpScore = std::min(260.0f, std::sqrt(std::max(1.0f, enemy->getHp())) * 7.5f);
+  If changed to linear `enemy->getHp()` without cap:
+  - In late waves, exponential wave HP scaling pushes Boss HP into thousands.
+    Linear HP would completely drown out `closenessScore` and turn SMART mode
+    into dumb STRONG mode. Using `sqrt(HP)` capped at 260 keeps risk balanced.
+
+[TRAP 4] Tower.cpp:173-175 (Normalized Ellipse Hit Check)
+  Code: const float nx = (epos.x - position_.x) / rx;
+        const float ny = (epos.y - position_.y) / ry;
+        if (nx * nx + ny * ny > 1.0f) continue;
+  If changed to Euclidean distance `> range_` (circle) or `rx = ry`:
+  - The drawn visual ring (`DrawEllipse(..., rx, ry)`) would disagree with what
+    enemies the tower actually shoots! Enemies visibly outside the top/bottom or
+    inside left/right edges of the oval would mismatch targeting.
+
+[TRAP 5] Tower.cpp:185 (Negative Sign for FIRST / ClosestToGoal)
+  Code: case TargetPriority::ClosestToGoal:
+            score = -enemy->getDistanceToGoal();
+  If the `-` sign is deleted:
+  - `PriorityQueue<TargetCandidate, false>` is a MAX-heap, so largest score wins.
+    Without the minus sign, `ClosestToGoal` (FIRST) gives higher score to larger
+    distances - turning FIRST into LAST!
+
+[TRAP 6] Tower.cpp:198-203 (Imminent Breach CC Override)
+  Code: const bool imminentBreach = (priority_ == TargetPriority::SmartRisk &&
+                                     enemy->getDistanceToGoal() < 130.0f);
+  If removed (`ccTier = !enemy->isSlowed() ? 1 : 0;` always):
+  - An Ice Tower would ignore an already-slowed 10 HP enemy sitting 30 pixels from
+    the gate just to shoot a fresh enemy 250 pixels away, causing an unfair leak.
+
+[TRAP 7] Tower.h:116 (Special Plate Attack Speed Boost)
+  Code: if (speedMult > 0.0f) { fireInterval_ /= speedMult; }
+  If changed to `fireInterval_ *= speedMult;` (multiply instead of divide by 1.35):
+  - Paying +$60 for a golden Special Plate would make `fireInterval_` 1.35x LARGER,
+    causing the tower to fire 35% SLOWER instead of 35% faster! (Lower cooldown
+    interval = faster fire rate.)
+
+[TRAP 8] GridMap.cpp:83 and 88 (Special Plate Registration)
+  Code: addPad({615.0f, 445.0f}, true, 60, 1.35f, 1.35f);
+        addPad({1315.0f, 445.0f}, true, 60, 1.35f, 1.35f);
+  If `isSpecial` (2nd argument) is changed to `false`:
+  - Golden aura rings disappear in `GridMap::render()`, HUD stops showing the
+    Special Plate +$60 / +35% badge, AND `GameState::tryPlaceTowerAtPad()` line
+    191 skips `tower->applyPadBonuses(...)` - even though `bonusCost = 60` would
+    still be charged!
+
+[TRAP 9] GridMap.cpp:230 (Mandatory Bridge Candidate for Backtracking Demo)
+  Code: barricadeCandidates_.push_back(plazaCross);
+  If removed:
+  - The remaining candidates (`plaza2`, `plazaL2`, `plazaR2`) are all in parallel
+    lanes, so candidates 0 and 1 succeed immediately without EVER triggering a
+    backtracking rollback step (`blocked[cell] = false;`). Keeping `plazaCross`
+    first guarantees Stage 2 visibly exercises backtracking rollback on load.
+
+[TRAP 10] GridMap.cpp:313 (Slow-Zone Edge Weight Condition)
+  Code: if (inEllipse(nu.worldPos) || inEllipse(nv.worldPos))
+  If `||` is changed to `&&` (both endpoints must be inside):
+  - Edges that enter or cross an Ice Tower's range when only one endpoint falls
+    inside the oval would stay at weight `1.0f`, letting Dijkstra miss the slow
+    zone until enemies are deep inside it.
+
+[TRAP 11] GameState.cpp:623-624 (HUD Input Blocking)
+  Code: const bool overHud = hud_.isMouseOverHud(virtualMouse, buildHudViewState());
+        hoveredPadId_ = overHud ? -1 : gridMap_.findHoveredPad(virtualMouse);
+  If `overHud` check is removed:
+  - Clicking the Priority Inspector (`SMART`/`FIRST`/`LAST`/`STRONG`), Undo, or
+    tower bar would click THROUGH the HUD panel and accidentally place a tower
+    on a pad underneath the UI!
+
+[TRAP 12] GameState.cpp:849-851 (Painter's Algorithm Comparator)
+  Code: dsa::algorithms::mergeSort(renderList, [](const RenderableEntity& a, const RenderableEntity& b) {
+            return a.sortY < b.sortY;
+        });
+  If `<` is flipped to `>`:
+  - Depth sorting runs completely upside down: towers further down-screen draw
+    first and get hidden behind enemies/towers behind them.
+
+[TRAP 13] WaveManager.cpp:42 and 50 (Parallel Lane Clamp Bounds)
+  Code: Stage 1: pt.x = std::clamp(pt.x + dx, 875.0f, 1045.0f);
+        Stage 2: pt.x = std::clamp(pt.x + dx, 995.0f, 1060.0f);
+  If `applyPaverSpread()` or those clamps are removed:
+  - Without spread, all enemies march in single-file overlapping pixels.
+  - Without the Stage 2 `[995, 1060]` clamp, enemies on `plazaR` drift left into
+    the visual barricade props on `plaza2` / `plazaL2`.
+
+--------------------------------------------------------------------------------
+4. STRICT VIVA CURVEBALLS & RAPID-FIRE Q&A
+--------------------------------------------------------------------------------
+
+Q: Why does SmartRisk use `std::sqrt(hp)` capped at 260 instead of raw `hp`?
+A: Wave HP grows exponentially (`1.28^w * surge`). Without square-root + cap, a
+   Wave 8 Juggernaut's HP (~3000+) would completely overpower distance and gate
+   danger, causing towers to ignore fast Striders entering the gate. `sqrt` gives
+   smooth diminishing priority while the `1400` breach emergency still overrides.
+
+Q: How is the total price of placing a tower calculated? Show the exact formula.
+A: `Total Cost = TowerBasePrice + PadBonusCost + floor(minDistance * 0.12)`.
+   For example, placing a Normal Tower ($70) on a golden Special Plate (+$60)
+   located 250px from the nearest powered node costs:
+   `70 + 60 + floor(250 * 0.12) = 130 + 30 = $160`. (Refunded in full on [Z] Undo!)
+
+Q: Which entity types are included in Merge Sort Painter's Algorithm, and why not
+   projectiles or background props?
+A: `GameState::render()` (`GameState.cpp:836-862`) sorts all placed `Tower`s and
+   active `Enemy`s by `getSortY()` (ground contact Y). Background maps/pads/wires
+   are always on the ground layer (drawn BEFORE Merge Sort), and flying
+   projectiles/floating +$Gold effects always fly ABOVE buildings (drawn AFTER).
+
+Q: How do you handle mouse hover vs click accurately when the window is resized?
+A: All game coordinates (maps, pads, graph vertices, HUD) live in a fixed
+   `1920x1080` virtual coordinate space (`Viewport.h`). Screen mouse coordinates
+   are transformed into virtual 1920x1080 coordinates before `findHoveredPad()`
+   or `hud_.update()`, so clicking works identically on 720p, 1080p, or 4K screens.
+
+Q: Give a crisp 2-sentence defense if sir asks why we didn't just use ONE data
+   structure (e.g., arrays for everything) across the whole project.
+A: An array gives O(1) indexing for fixed pads and heap parent/child math, but
+   mid-frame AoE enemy kills and FIFO wave pops would cost O(N) element shifts.
+   Matching each workload to the right structure keeps every per-frame operation
+   O(1) or O(log N) and directly satisfies CS2001 CLO-3.
+================================================================================
